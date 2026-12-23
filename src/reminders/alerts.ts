@@ -1,0 +1,54 @@
+import { type Memory, taskStatus } from '@/domain/memory'
+
+/** A notification for one memory. It has the id of the memory, so there is never more than one for each. */
+export interface Alert {
+  id: string
+  /** The account it belongs to. */
+  owner: string
+  text: string
+  /** In milliseconds. */
+  at: number
+}
+
+export type AlertKey = Pick<Alert, 'id' | 'owner'>
+
+export type Permission = 'granted' | 'undecided' | 'blocked' | 'unsupported'
+
+/** What the app needs from the notifications of a phone. */
+export interface Phone {
+  permission(): Promise<Permission>
+  /** Shows the question of the system. It can only be asked once or twice: later answers `blocked` at once. */
+  ask(): Promise<Permission>
+  openSettings(): Promise<void>
+  /** Those that have not arrived yet. */
+  scheduled(): Promise<Alert[]>
+  /** Replaces the one that memory had. */
+  schedule(alert: Alert): Promise<void>
+  cancel(id: string): Promise<void>
+  /** Those that arrived and are still on the phone's list. */
+  arrived(): Promise<AlertKey[]>
+  dismiss(id: string): Promise<void>
+  /** Someone pressed one, even if that is what opened the app. */
+  onOpened(listener: (alert: AlertKey) => void): () => void
+}
+
+/** iOS keeps only 64 and forgets the rest. The later ones are scheduled as the first ones pass. */
+export const MAX_ALERTS = 60
+
+const MAX_TEXT = 200
+
+/** The alerts for what is pending: only the dates to come, the soonest first. */
+export function alertsFor(owner: string, memories: readonly Memory[], now: Date): Alert[] {
+  return memories
+    .flatMap(({ id, text, task }) =>
+      task?.dueAt && taskStatus(task, now) === 'pending' ? [{ id, owner, text: shorten(text), at: Date.parse(task.dueAt) }] : [],
+    )
+    .sort((a, b) => a.at - b.at)
+    .slice(0, MAX_ALERTS)
+}
+
+function shorten(text: string): string {
+  // By characters, so that an emoji is never cut in half.
+  const characters = Array.from(text)
+  return characters.length > MAX_TEXT ? `${characters.slice(0, MAX_TEXT).join('').trimEnd()}…` : text
+}

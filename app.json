@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Recuerda",
+    "slug": "recuerda",
+    "version": "0.1.0",
+    "scheme": "recuerda",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F6F5FB",
+    "ios": {
+      "bundleIdentifier": "com.recuerda.app"
+    },
+    "android": {
+      "package": "com.recuerda.app",
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F6F5FB",
+          "dark": {
+            "backgroundColor": "#17131F"
+          }
+        }
+      ],
+      "expo-status-bar",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Recuerda listens only while you use the microphone, to write what you say.",
+          "speechRecognitionPermission": "Recuerda turns what you say into text, so that you do not have to write it."
+        }
+      ],
+      "expo-localization"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

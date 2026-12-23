@@ -1,1 +1,141 @@
-# remember
+# Recuerda
+
+An app to remember things in your own words: save a memory as you would say it, and find it later by asking about it.
+
+This repository has the app for iOS, Android and the web, made with [Expo](https://expo.dev) SDK 58, React Native and TypeScript. It needs the API of [bff-remember](https://github.com/Ditmar/bff-remember).
+
+## Run it
+
+You need Node 24 (`nvm use` reads `.nvmrc`), and the API running on the same computer, on port 3333. Its README explains how.
+
+```bash
+npm install
+npm start
+```
+
+- **On the web:** press `w`, or run `npm run web`. The API only accepts `http://localhost:8081` unless you add another address to its `WEB_ORIGINS`.
+- **On a phone, with Expo Go:** run `npx expo start --go`, install a version of Expo Go that supports SDK 58 and scan the code in the terminal, with the phone and the computer on the same network. An iPhone also asks for the same Expo account in Expo Go and on the computer (`npx expo login`). Expo Go has no voice: the microphone does not appear.
+- **On a phone, with everything:** install the development app once (see below) and run `npm start`.
+- **In a simulator:** press `i` (needs Xcode) or `a` (needs Android Studio).
+
+### The development app
+
+It is Recuerda itself, with its own notifications and the microphone, and it loads the code from your computer. It has to be made again only when a library with native code is added.
+
+- **Android:** `npx eas-cli@latest build --profile development --platform android` makes it on the servers of Expo, with a free account, and gives a link to install it. With Android Studio, `npx expo run:android` makes it on your computer.
+- **iPhone:** `npx expo run:ios` for the simulator (needs Xcode and CocoaPods). A real iPhone also needs an Apple account.
+
+To sign in while developing, use any email: the API prints the code in its terminal.
+
+In development the app looks for the API on the computer that serves it, so a phone finds it too. To use another one, copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_API_URL`. A published app needs it, with `https://`; without it, the app only shows that it is not set up.
+
+## Check it
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:zones      # the dates, in five time zones
+npx expo-doctor
+EXPO_PUBLIC_API_URL=https://api.example.com npx expo export
+```
+
+## What it does
+
+Sign in with a code sent by email; save, edit and delete memories, with a person, a place and an item if you want; mark them as pending, with or without a date; get a reminder on the phone when the time comes; search by asking; say it instead of writing it; choose the theme; sign out or delete the account.
+
+Not built yet:
+
+- **Photos:** the API does not store them.
+- **Exporting your memories**, and **using the app without a connection**. Without one, what you write is kept as a draft and you save it later.
+- The app icon, the splash image and the identifiers to publish it.
+
+## Structure
+
+```
+src/
+  app/              Routes (Expo Router). They only choose a screen.
+  features/         The screens, by topic: account, home, memories, search, settings.
+  ui/               What the screens share: messages, navigation, the current time.
+  domain/           Rules about memories, drafts and dates. No React and no network.
+  api/              The client of the API. The only place that uses fetch.
+  session/          Who is signed in, and the tokens.
+  reminders/        The notifications of the phone. Only phone.ts knows the library.
+  voice/            Turns the voice into text. Only recognizer.ts knows the library.
+  storage/          What is kept on the device, behind one small interface.
+  services.ts       Puts the pieces together. To change the storage or the API, start here.
+  config.ts         The address of the API.
+  catalogue/        The component catalogue, for development.
+  design-system/    Tokens, theme, icons and components.
+tests/
+```
+
+Good to know before changing something:
+
+- **Memories are never saved twice.** The id is made in the app when a draft starts, and trying again uses the same one.
+- **Edits send only what changed**, with the `updatedAt` of the version they come from. If it changed on another device, the person chooses, and nothing that was written is lost.
+- **Drafts are written to the device with every change.** They belong to one account: they survive an expired session, and are removed on signing out.
+- **When a session ends, everything on its way is cancelled** and what was loaded is forgotten, so the next account never sees it.
+- **Days are counted in the time zone of the device**, on the calendar, because some have 23 or 25 hours.
+
+### Where the tokens are kept
+
+On iOS and Android, in the Keychain and the Keystore (`expo-secure-store`). A browser has no place that is safe from scripts running on the page, so on the web they are in `sessionStorage`: each tab has its own session, and closing it ends it. If the web version becomes important, the safer option is a cookie that scripts cannot read, which needs changes in the API.
+
+Drafts and the theme are in the normal storage of the device, which is not encrypted. In a browser, a draft stays there until the person signs out or saves it.
+
+### Reminders
+
+The phone schedules them itself (`expo-notifications`), so they arrive without a connection and the text never goes through a notification server. The app compares what is scheduled with what is pending when it opens, when it comes back and after every change, and puts right only what differs.
+
+- **Permission** is asked for when the first memory with a date is saved, never before.
+- **Other devices:** a phone finds out about what changed elsewhere when Recuerda is opened on it. Until then, something done on another device can still ring. Solving that needs push notifications sent by the API.
+- **Sixty at a time**, the soonest first, because iOS keeps no more than 64. The rest are scheduled as the app is used.
+- **Accounts:** signing out or deleting the account removes them all. An expired session keeps them, like the drafts, until someone signs in.
+- **Android** may deliver them some minutes late from version 14, unless the person allows exact alarms in its settings.
+- **The web** has none: a browser cannot warn anyone once the page is closed.
+
+### Voice
+
+The phone turns the voice into text (`expo-speech-recognition`) and the text goes to the same field where people write, so it can be corrected before saving. The recording is never kept and never reaches our API.
+
+- **On the phone if it can:** it tries that first, which works without a connection. If the phone does not have the language, Google or Apple does it, and then the audio goes to them.
+- **Language:** the one of the phone, or the one chosen in Settings. If the phone does not have the variant of the country, it uses the closest one of the same language.
+- **The microphone stops** when the person stops speaking, writes, saves, changes screen or leaves the app.
+- **Without it** (Expo Go, the web, or a phone with no such service) the button does not appear.
+
+## Design system
+
+Open the **component catalogue** from Settings, or at `/catalogue`: every component in every state, with a switch for light, dark and system. It only exists in development.
+
+Import everything from `@/design-system`. Two lint rules protect it: no raw colours outside `tokens/`, and no imports from inside `design-system/`.
+
+```tsx
+import { makeStyles, Text } from '@/design-system'
+import { View } from 'react-native'
+
+export function Example() {
+  const styles = useStyles()
+  return (
+    <View style={styles.box}>
+      <Text variant="section">Recent</Text>
+    </View>
+  )
+}
+
+const useStyles = makeStyles(({ colors, spacing, radii }) => ({
+  box: { padding: spacing[16], borderRadius: radii.card, backgroundColor: colors.surface },
+}))
+```
+
+- Colours are named by what they are for (`surface`, `muted`, `danger`), and each one has a light and a dark value.
+- `useTheme()` gives the current values. `useThemePreference()` reads and changes the preference: `light`, `dark` or `system`.
+
+To add a component:
+
+1. Create `src/design-system/components/<Name>/<Name>.tsx`. It receives data and callbacks through props; it does not fetch or navigate.
+2. Style it with `makeStyles` and the tokens. If a value is missing, add it to `tokens/` and to the design in Figma.
+3. Make it accessible: a role, a name and its state; at least 48 × 48 to press (`Touchable` adds the pressed look and the keyboard focus); never only a colour to say something; room for large text.
+4. Export it in `src/design-system/index.ts`.
+5. Show all its states in `src/catalogue/Catalogue.tsx`, and look at it in light, dark and with large text.
+6. Test what it does in `tests/`. New pairs of text and background go in `tests/contrast.test.ts`.

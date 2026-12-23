@@ -1,0 +1,52 @@
+import { Pressable, View } from 'react-native'
+import { Icon, makeStyles, Text } from '@/design-system'
+
+/** Looks like a place to write, and opens the screen where people do. */
+export function WriteBox({ draft, onPress }: { draft: string | undefined; onPress: () => void }) {
+  const styles = useStyles()
+  const title = draft ? 'Continue your draft' : 'What do you want to remember?'
+  const text = draft || 'Write it in your own words.'
+  return (
+    <Pressable
+      role="button"
+      aria-label={`${title} ${text}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.box, pressed && styles.pressed]}
+    >
+      <View style={styles.text}>
+        <Text color="muted">{title}</Text>
+        <Text variant="small" color={draft ? 'text' : 'muted'} numberOfLines={2}>
+          {text}
+        </Text>
+      </View>
+      <View style={styles.icon}>
+        <Icon name="edit" color="primaryOnTint" />
+      </View>
+    </Pressable>
+  )
+}
+
+const useStyles = makeStyles(({ colors, spacing, radii, sizes, elevation }) => ({
+  box: {
+    minHeight: 104,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[12],
+    padding: spacing[16],
+    backgroundColor: colors.surface,
+    borderRadius: radii.navigation,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...elevation.subtle,
+  },
+  pressed: { backgroundColor: colors.tint },
+  text: { flex: 1, gap: spacing[8] },
+  icon: {
+    width: sizes.touch,
+    height: sizes.touch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.control,
+    backgroundColor: colors.tint,
+  },
+}))
