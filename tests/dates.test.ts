@@ -1,0 +1,94 @@
+import { addDays, atTime, formatDayTitle, formatDue, formatSaved, isSameDay, withDay } from '@/domain/dates'
+import { dueGroup, groupByDay, groupByDue } from '@/domain/lists'
+import type { Memory } from '@/domain/memory'
+
+/*
+ * `npm run test:zones` runs this file in several time zones. Nothing here
+ * assumes one: the days of two whole years include every change of hour.
+ */
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const everyDay = Array.from({ length: 731 }, (_, index) => new Date(2026, 0, 1 + index, 12))
+
+const memory = (changes: Partial<Memory>): Memory => ({
+  id: String(Math.random()),
+  text: 'Return the book',
+  person: null,
+  place: null,
+  item: null,
+  task: null,
+  createdAt: new Date(2026, 10, 9, 10).toISOString(),
+  updatedAt: new Date(2026, 10, 9, 10).toISOString(),
+  ...changes,
+})
+const due = (date: Date | null) => memory({ task: { dueAt: date && date.toISOString(), completedAt: null } })
+
+describe(`in ${zone}`, () => {
+  it('knows yesterday, today and tomorrow on every day of two years', () => {
+    for (const noon of everyDay) {
+      // From the first minute of the day to the last, which is where mistakes happen.
+      for (const now of [atTime(noon, 0, 0), noon, atTime(noon, 23, 59)]) {
+        expect(isSameDay(now, noon)).toBe(true)
+        expect(formatDayTitle(atTime(noon, 8, 0), now)).toMatch(/^Today · /)
+        expect(formatDayTitle(atTime(addDays(noon, -1), 23, 59), now)).toMatch(/^Yesterday · /)
+        expect(formatDue(atTime(addDays(noon, 1), 0, 30), now)).toMatch(/^Tomorrow · /)
+        expect(formatDue(atTime(addDays(noon, 2), 9, 0), now)).not.toMatch(/^To/)
+      }
+    }
+  })
+
+  it('moves one day at a time, without skipping or repeating any', () => {
+    let day = new Date(2026, 0, 1)
+    for (const expected of everyDay) {
+      expect(isSameDay(day, expected)).toBe(true)
+      day = addDays(day, 1)
+    }
+  })
+
+  it('keeps the chosen time when the day changes, also across a change of hour', () => {
+    const now = new Date(2026, 0, 1, 8)
+    for (const day of everyDay.slice(1)) {
+      const moved = withDay(new Date(2026, 5, 15, 14, 30), day, now)
+      expect([isSameDay(moved, day), moved.getHours(), moved.getMinutes()]).toEqual([true, 14, 30])
+    }
+  })
+
+  it('groups by the day on the device, not by the day in UTC', () => {
+    const now = new Date(2026, 10, 9, 12)
+    const at = (...time: [number, number, number, number, number]) => memory({ createdAt: new Date(...time).toISOString() })
+    const groups = groupByDay([at(2026, 10, 9, 0, 1), at(2026, 10, 8, 23, 59), at(2026, 10, 8, 0, 0), at(2025, 10, 8, 9, 0)], now)
+    expect(groups.map(({ title, data }) => [title, data.length])).toEqual([
+      ['Today · Monday, Nov 9', 1],
+      ['Yesterday · Sunday, Nov 8', 2],
+      ['Saturday, Nov 8, 2025', 1],
+    ])
+  })
+
+  it('sorts what is pending, and changes it as the hours go by', () => {
+    const book = due(new Date(2026, 10, 9, 14, 30))
+    expect(dueGroup(book, new Date(2026, 10, 8, 23, 59))).toBe('upcoming')
+    expect(dueGroup(book, new Date(2026, 10, 9, 0, 0))).toBe('today')
+    expect(dueGroup(book, new Date(2026, 10, 9, 14, 30))).toBe('overdue')
+    expect(dueGroup(due(null), new Date())).toBe('undated')
+
+    const now = new Date(2026, 10, 9, 9)
+    const list = [due(null), due(new Date(2026, 10, 12, 9)), book, due(new Date(2026, 10, 1, 9))]
+    expect(groupByDue(list, now).map((group) => group.title)).toEqual(['Overdue', 'Today', 'Upcoming', 'No date'])
+  })
+})
+
+it('writes dates for people', () => {
+  const now = new Date(2026, 10, 9, 9, 41)
+  expect(formatSaved(new Date(2026, 10, 8, 18, 20), now)).toBe('Nov 8 · 6:20 PM')
+  expect(formatSaved(new Date(2025, 10, 8, 0, 5), now)).toBe('Nov 8, 2025 · 12:05 AM')
+  expect(formatDue(new Date(2026, 10, 12, 14, 30), now)).toBe('Thu, Nov 12 · 2:30 PM')
+  expect(formatDue(new Date(2027, 0, 5, 9, 0), now)).toBe('Tue, Jan 5, 2027 · 9:00 AM')
+})
+
+it('suggests a time that has not passed', () => {
+  const suggest = (now: Date, day: Date) => formatDue(withDay(null, day, now), now)
+  const today = new Date(2026, 10, 9)
+  expect(suggest(new Date(2026, 10, 9, 7), today)).toBe('Today · 9:00 AM')
+  expect(suggest(new Date(2026, 10, 9, 15, 20), today)).toBe('Today · 4:00 PM')
+  expect(suggest(new Date(2026, 10, 9, 23, 20), today)).toBe('Today · 11:59 PM')
+  expect(suggest(new Date(2026, 10, 9, 23, 20), new Date(2026, 10, 10))).toBe('Tomorrow · 9:00 AM')
+})

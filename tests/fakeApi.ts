@@ -1,0 +1,191 @@
+import type { Memory } from '@/domain/memory'
+
+interface Call {
+  method: string
+  path: string
+  body: Record<string, unknown>
+  token: string | undefined
+}
+
+interface Answer {
+  status: number
+  body?: unknown
+}
+
+type FakeMemory = Memory & { owner: string; item: string | null }
+
+const error = (status: number, code: string, message: string, fields?: Record<string, string>): Answer => ({
+  status,
+  body: { error: { code, message, ...(fields && { fields }) } },
+})
+
+/** An API in memory that follows the rules of the real one, in place of `fetch`. */
+export class FakeApi {
+  readonly calls: Call[] = []
+  readonly memories = new Map<string, FakeMemory>()
+  /** Access tokens that still work, and whose they are. */
+  readonly access = new Map<string, string>()
+  readonly refresh = new Map<string, string>()
+  searchMode: 'meaning' | 'keywords' = 'meaning'
+  online = true
+  /** Runs before each answer. It can wait, fail or answer in place of the API. */
+  before: (call: Call) => Promise<Answer | void> | Answer | void = () => {}
+  /** The request arrives, but its answer gets lost. */
+  loseNextAnswer = false
+  private count = 0
+  private readonly codes = new Map<string, string>()
+  private clock = Date.parse('2026-11-09T12:00:00.000Z')
+
+  readonly fetch = jest.fn(async (url: string, init: RequestInit = {}): Promise<Response> => {
+    const { pathname, search } = new URL(url)
+    const headers = (init.headers ?? {}) as Record<string, string>
+    const call: Call = {
+      method: init.method ?? 'GET',
+      path: pathname.replace('/v1', '') + search,
+      body: init.body ? JSON.parse(init.body as string) : {},
+      token: headers.Authorization?.replace('Bearer ', ''),
+    }
+    this.calls.push(call)
+    const cancelled = new Promise<never>((_, reject) => {
+      const fail = () => reject(new DOMException('Aborted', 'AbortError'))
+      if (init.signal?.aborted) fail()
+      init.signal?.addEventListener('abort', fail)
+    })
+    cancelled.catch(() => {})
+    const answer = async () => {
+      if (!this.online) throw new TypeError('Network request failed')
+      const result = (await this.before(call)) ?? this.answer(call)
+      if (this.loseNextAnswer) {
+        this.loseNextAnswer = false
+        throw new TypeError('Network request failed')
+      }
+      return result
+    }
+    const { status, body } = await Promise.race([answer(), cancelled])
+    const text = body === undefined ? '' : JSON.stringify(body)
+    return { ok: status < 400, status, text: async () => text } as Response
+  })
+
+  /** Saves something as if it came from another device. */
+  add(owner: string, memory: Partial<Memory> & { text: string }): FakeMemory {
+    const now = this.now()
+    const id = `00000000-0000-4000-8000-${String(++this.count).padStart(12, '0')}`
+    const saved = { id, person: null, place: null, item: null, task: null, createdAt: now, updatedAt: now, ...memory, owner }
+    this.memories.set(saved.id, saved)
+    return saved
+  }
+
+  edit(id: string, changes: Partial<Memory>): void {
+    const current = this.memories.get(id)
+    if (current) this.memories.set(id, { ...current, ...changes, updatedAt: this.now() })
+  }
+
+  /** Ends every session, as if someone had closed them all. */
+  endSessions(): void {
+    this.access.clear()
+    this.refresh.clear()
+  }
+
+  callsTo(method: string, path: string | RegExp): Call[] {
+    return this.calls.filter((call) => call.method === method && (path instanceof RegExp ? path.test(call.path) : call.path === path))
+  }
+
+  open(email: string) {
+    const number = ++this.count
+    const tokens = { accessToken: `access-${number}`, refreshToken: `refresh-${number}` }
+    this.access.set(tokens.accessToken, email)
+    this.refresh.set(tokens.refreshToken, email)
+    return { ...tokens, expiresIn: 900, user: { id: `user-${email}`, email } }
+  }
+
+  private now(): string {
+    this.clock += 1000
+    return new Date(this.clock).toISOString()
+  }
+
+  private answer({ method, path, body, token }: Call): Answer {
+    const route = `${method} ${path.split('?')[0]}`
+    if (route === 'POST /auth/codes') {
+      const codeId = `code-${++this.count}`
+      this.codes.set(codeId, body.email as string)
+      return { status: 202, body: { codeId, expiresIn: 600, resendIn: 60 } }
+    }
+    if (route === 'POST /auth/sessions') {
+      const email = this.codes.get(body.codeId as string)
+      if (!email || body.code !== '482163') return error(401, 'invalid_code', "That code isn't right or has expired.")
+      return { status: 200, body: this.open(email) }
+    }
+    if (route === 'POST /auth/sessions/refresh') {
+      const email = this.refresh.get(body.refreshToken as string)
+      if (!email) return error(401, 'unauthenticated', 'Your session has ended. Sign in again.')
+      this.refresh.delete(body.refreshToken as string)
+      return { status: 200, body: this.open(email) }
+    }
+
+    const owner = this.access.get(token ?? '')
+    if (!owner) return error(401, 'unauthenticated', 'Sign in again.')
+    if (route === 'DELETE /auth/sessions/current') {
+      this.access.delete(token ?? '')
+      return { status: 204 }
+    }
+    if (route === 'DELETE /me') {
+      for (const [id, memory] of this.memories) if (memory.owner === owner) this.memories.delete(id)
+      this.endSessions()
+      return { status: 204 }
+    }
+    return this.answerMemories(owner, method, path, body)
+  }
+
+  private answerMemories(owner: string, method: string, path: string, body: Call['body']): Answer {
+    const mine = [...this.memories.values()]
+      .filter((memory) => memory.owner === owner)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const present = ({ owner: _, ...memory }: FakeMemory) => ({ ...memory, indexed: true })
+
+    if (method === 'GET' && path.startsWith('/memories?')) {
+      const query = new URLSearchParams(path.split('?')[1])
+      const all = query.get('status') === 'pending' ? mine.filter((m) => m.task && !m.task.completedAt) : mine
+      const from = Number(query.get('cursor') ?? 0)
+      const next = from + 30 < all.length ? String(from + 30) : null
+      return { status: 200, body: { items: all.slice(from, from + 30).map(present), next, total: all.length } }
+    }
+    if (method === 'POST' && path === '/search') {
+      const words = String(body.query).toLowerCase().match(/\p{L}{4,}/gu) ?? []
+      const found = mine.filter((memory) => words.some((word) => memory.text.toLowerCase().includes(word)))
+      const results = found.map((memory) => {
+        const start = memory.person ? memory.text.indexOf(memory.person) : -1
+        const highlights = memory.person && start >= 0 ? [{ start, end: start + memory.person.length }] : []
+        return { memory: present(memory), highlights }
+      })
+      return { status: 200, body: { mode: this.searchMode, results } }
+    }
+    if (method === 'POST' && path === '/memories') {
+      const existing = this.memories.get(body.id as string)
+      if (existing) return { status: 200, body: present(existing) }
+      const task = body.task as Memory['task']
+      const memory = this.add(owner, {
+        ...(body as Partial<Memory>),
+        text: body.text as string,
+        task: task && { dueAt: task.dueAt, completedAt: null },
+      })
+      return { status: 201, body: present(memory) }
+    }
+
+    const [, , id = '', action] = path.split('/')
+    const memory = this.memories.get(id)
+    if (!memory || memory.owner !== owner) return error(404, 'not_found', "We couldn't find that memory.")
+    if (method === 'DELETE') {
+      this.memories.delete(id)
+      return { status: 204 }
+    }
+    if (method === 'PATCH') {
+      const { updatedAt, ...changes } = body as Partial<Memory>
+      if (updatedAt !== memory.updatedAt) return error(409, 'conflict', 'This memory changed on another device.')
+      const task = changes.task && { dueAt: changes.task.dueAt, completedAt: memory.task?.completedAt ?? null }
+      this.edit(id, { ...changes, ...(changes.task !== undefined && { task: task ?? null }) })
+    }
+    if (action === 'complete' && memory.task) this.edit(id, { task: { ...memory.task, completedAt: this.now() } })
+    if (action === 'reopen' && memory.task) this.edit(id, { task: { ...memory.task, completedAt: null } })
+    return { status: 200, body: present(this.memories.get(id) as FakeMemory) }
+  }
+}
