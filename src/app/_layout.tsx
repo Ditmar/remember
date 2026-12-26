@@ -32,8 +32,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     if ('problem' in start) return
-    const { theme, session, reminders, voice } = start.services
-    void Promise.all([theme.get(), session.start(), reminders.start(), voice.start()]).then(([saved]) => setTheme(saved))
+    const { theme, session, reminders, language } = start.services
+    void Promise.all([theme.get(), session.start(), reminders.start(), language.start()]).then(([saved]) => setTheme(saved))
     const unfollow = followAppFocus()
     const subscription = AppState.addEventListener('change', (state) => state === 'active' && void reminders.refresh())
     return () => {

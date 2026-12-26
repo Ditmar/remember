@@ -32,7 +32,11 @@ export type MemoryFilter = 'all' | 'pending'
 export type SendAsUser = <T>(request: Omit<RequestOptions<T>, 'token' | 'until'>) => Promise<T>
 
 export class MemoriesApi {
-  constructor(private readonly send: SendAsUser) {}
+  constructor(
+    private readonly send: SendAsUser,
+    /** The language people write in now, such as `es`. Search reads each memory in its own. */
+    private readonly language: () => string,
+  ) {}
 
   list(filter: MemoryFilter, cursor: string | null, signal?: AbortSignal, limit = 30): Promise<Page> {
     const query = new URLSearchParams({ status: filter, limit: String(limit), ...(cursor && { cursor }) })
@@ -75,14 +79,19 @@ export class MemoriesApi {
    * API gives back what it saved then, so later corrections are sent as an edit.
    */
   async create(id: string, content: MemoryContent): Promise<Memory> {
-    const saved = await this.send({ method: 'POST', path: '/memories', body: { id, ...content }, parse: memory })
+    const body = { id, ...content, language: this.language() }
+    const saved = await this.send({ method: 'POST', path: '/memories', body, parse: memory })
     const corrections = changesBetween(contentOf(saved), content)
     return hasChanges(corrections) ? this.edit(id, corrections, saved.updatedAt) : saved
   }
 
-  /** `seen` is the `updatedAt` of the version the person was looking at. */
+  /**
+   * `seen` is the `updatedAt` of the version the person was looking at. A new
+   * text is in the language people write in now; a new date changes nothing of it.
+   */
   edit(id: string, changes: MemoryChanges, seen: string): Promise<Memory> {
-    return this.send({ method: 'PATCH', path: pathOf(id), body: { ...changes, updatedAt: seen }, parse: memory })
+    const body = { ...changes, ...(changes.text !== undefined && { language: this.language() }), updatedAt: seen }
+    return this.send({ method: 'PATCH', path: pathOf(id), body, parse: memory })
   }
 
   setCompleted(id: string, completed: boolean): Promise<Memory> {

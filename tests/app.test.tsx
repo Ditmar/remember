@@ -117,6 +117,22 @@ describe('writing', () => {
     expect([dueAt.getHours(), dueAt.getMinutes()]).toEqual([14, 30])
   })
 
+  it('saves each memory in the language of the phone, or the one chosen in Settings', async () => {
+    await openSignedIn()
+    await press('Save my first memory')
+    await write('Your memory · required', 'The keys are in the drawer')
+    await press('Save memory')
+    await button(/The keys are in the drawer/)
+    await press('Settings')
+    await user.press(await screen.findByRole('radio', { name: 'Español' }))
+    await press('Back')
+    await press('Save a memory')
+    await write('Your memory · required', 'Las llaves están en el cajón')
+    await press('Save memory')
+    await button(/Las llaves están en el cajón/)
+    expect(api.callsTo('POST', '/memories').map((call) => call.body.language)).toEqual(['en', 'es'])
+  })
+
   it('does not send an empty memory', async () => {
     await openSignedIn()
     await press('Save a memory')
@@ -172,7 +188,19 @@ describe('editing', () => {
     await press('Save changes')
     expect(await screen.findByText('Changes saved.')).toBeOnTheScreen()
     expect(await screen.findByText('I lent my big ladder')).toBeOnTheScreen()
-    expect(api.callsTo('PATCH', /./)[0]?.body).toEqual({ text: 'I lent my big ladder', updatedAt: memory.updatedAt })
+    expect(api.callsTo('PATCH', /./)[0]?.body).toEqual({
+      text: 'I lent my big ladder',
+      language: 'en',
+      updatedAt: memory.updatedAt,
+    })
+  })
+
+  it('keeps the language of the text when only a detail changes', async () => {
+    const memory = await openEdit()
+    await replace('Person', 'Carla')
+    await press('Save changes')
+    expect(await screen.findByText('Changes saved.')).toBeOnTheScreen()
+    expect(api.callsTo('PATCH', /./)[0]?.body).toEqual({ person: 'Carla', updatedAt: memory.updatedAt })
   })
 
   it('does not lose anything if it changed on another device', async () => {

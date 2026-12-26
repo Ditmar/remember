@@ -19,7 +19,7 @@ import { useServices, useSessionState } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
 import { ReminderSettings } from '../reminders/ReminderSettings'
-import { VoiceSettings } from '../voice/VoiceSettings'
+import { LanguageSettings } from './LanguageSettings'
 
 const themes: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'Light' },
@@ -32,7 +32,6 @@ export function SettingsScreen() {
   const router = useRouter()
   const goBack = useGoBack()
   const state = useSessionState()
-  const { voice } = useServices()
   const { preference, setPreference } = useThemePreference()
   return (
     <AppScreen header={<AppHeader variant="back" title="Settings" onBack={goBack} />}>
@@ -46,14 +45,10 @@ export function SettingsScreen() {
         Reminders
       </Text>
       <ReminderSettings />
-      {voice.available && (
-        <>
-          <Text variant="section" heading={2} style={styles.section}>
-            Voice
-          </Text>
-          <VoiceSettings />
-        </>
-      )}
+      <Text variant="section" heading={2} style={styles.section}>
+        Language
+      </Text>
+      <LanguageSettings />
       <Text variant="section" heading={2} style={styles.section}>
         Appearance
       </Text>
