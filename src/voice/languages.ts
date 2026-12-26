@@ -1,5 +1,4 @@
-/** `phone` follows the language of the phone. */
-export type VoiceLanguage = 'phone' | 'en' | 'es'
+import { type LanguageChoice, languageOf } from '@/language/language'
 
 /** The variants to use when a phone does not have the one of the person's country. */
 const variants: Record<string, string[]> = {
@@ -8,10 +7,9 @@ const variants: Record<string, string[]> = {
 }
 
 const plain = (locale: string) => locale.replaceAll('_', '-').toLowerCase()
-const languageOf = (locale: string) => plain(locale).split('-')[0]!
 
 /** The locale that the person speaks, such as `es-BO`, from the languages of their phone in order. */
-export function spokenLocale(language: VoiceLanguage, phone: readonly string[]): string {
+export function spokenLocale(language: LanguageChoice, phone: readonly string[]): string {
   if (language === 'phone') return phone[0] ?? 'en-US'
   // Someone with a phone in Spanish from Bolivia speaks that Spanish.
   return phone.find((locale) => languageOf(locale) === language) ?? (language === 'es' ? 'es-US' : 'en-US')

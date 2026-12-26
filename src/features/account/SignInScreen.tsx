@@ -4,7 +4,7 @@ import type { TextInputInstance } from 'react-native'
 import { AppHeader, Button, Notice, Text, TextField } from '@/design-system'
 import { explain, hasCode } from '@/domain/errors'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices, useSessionState } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useSessionState } from '@/ui/ServicesProvider'
 import { useGoBack } from '@/ui/useGoBack'
 
 const INVALID = 'Check the address. It should look like name@example.com.'
@@ -12,7 +12,8 @@ const INVALID = 'Check the address. It should look like name@example.com.'
 export function SignInScreen() {
   const router = useRouter()
   const goBack = useGoBack('/welcome')
-  const { session } = useServices()
+  const { session, flags } = useServices()
+  const verifies = useFlag('emailVerification')
   const state = useSessionState()
   const known = state.status === 'signedOut' ? state : null
   const expired = known?.expired === true
@@ -33,6 +34,9 @@ export function SignInScreen() {
     }
     setSending(true)
     try {
+      // It may have changed since the app was opened.
+      await flags.refresh()
+      if (!flags.isOn('emailVerification') && (await session.signInWithoutCode(address))) return
       await session.requestCode(address)
       router.push('/verify')
     } catch (failure) {
@@ -43,13 +47,15 @@ export function SignInScreen() {
     }
   }
 
+  const [label, busyLabel] = verifies ? ['Send code', 'Sending the code…'] : ['Continue', 'Signing in…']
+  const hint = verifies ? 'We will send you a 6-digit code.' : 'Check that it is right: you will sign in with it.'
   return (
     <AppScreen
       header={<AppHeader variant="back" title="Sign in" onBack={goBack} />}
       footer={
         <>
-          {problem !== undefined && <Notice tone="error" title="We could not send the code" message={problem} />}
-          <Button label={sending ? 'Sending the code…' : 'Send code'} onPress={() => void send()} loading={sending} />
+          {problem !== undefined && <Notice tone="error" title={verifies ? 'We could not send the code' : 'We could not sign you in'} message={problem} />}
+          <Button label={sending ? busyLabel : label} onPress={() => void send()} loading={sending} />
         </>
       }
     >
@@ -57,7 +63,7 @@ export function SignInScreen() {
         <Notice
           tone="warning"
           title="Sign in again"
-          message="Your session ended. We will send you a new code to continue."
+          message={`Your session ended. ${verifies ? 'We will send you a new code to continue.' : 'Write your email to continue.'}`}
         />
       ) : (
         <>
@@ -71,7 +77,7 @@ export function SignInScreen() {
         ref={field}
         label="Email"
         placeholder="name@example.com"
-        helper={`We will send you a 6-digit code.${expired ? '' : ' If it is your first time, it also creates your account.'}`}
+        helper={`${hint}${expired ? '' : ' If it is your first time, it also creates your account.'}`}
         value={email}
         onChangeText={(value) => {
           setEmail(value)
@@ -85,7 +91,7 @@ export function SignInScreen() {
         textContentType="emailAddress"
         autoCapitalize="none"
         autoCorrect={false}
-        enterKeyHint="send"
+        enterKeyHint={verifies ? 'send' : 'go'}
       />
       {expired ? (
         <Notice tone="info" icon="note" title="Nothing is lost" message="If you were writing, your draft is kept on this device." />

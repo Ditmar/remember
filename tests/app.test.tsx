@@ -59,7 +59,7 @@ describe('signing in', () => {
     await write('Email', 'ana@')
     await press('Send code')
     expect(await screen.findByRole('alert')).toHaveTextContent(/It should look like/)
-    expect(api.calls).toHaveLength(0)
+    expect(api.callsTo('POST', /^\/auth/)).toHaveLength(0)
 
     await replace('Email', ANA)
     await press('Send code')
@@ -89,6 +89,52 @@ describe('signing in', () => {
   })
 })
 
+describe('signing in without email verification', () => {
+  const enter = async () => {
+    await openApp()
+    await press('Get started')
+    await write('Email', ANA)
+  }
+
+  it('only asks for the email', async () => {
+    api.flags.emailVerification = false
+    await enter()
+    await press('Continue')
+    expect(await heading('What matters has a place')).toBeOnTheScreen()
+    expect(api.callsTo('POST', '/auth/codes')).toHaveLength(0)
+  })
+
+  it('asks for the code if the email was verified before', async () => {
+    api.flags.emailVerification = false
+    api.verified.add(ANA)
+    await enter()
+    await press('Continue')
+    await write('Access code', '482163')
+    expect(await heading('What matters has a place')).toBeOnTheScreen()
+  })
+
+  it('follows a change made while the app was open', async () => {
+    await enter()
+    api.flags.emailVerification = false
+    await press('Send code')
+    expect(await heading('What matters has a place')).toBeOnTheScreen()
+    await signOut()
+    api.flags.emailVerification = true
+    await press('Get started')
+    await write('Email', ANA)
+    await press('Continue')
+    expect(await screen.findByLabelText('Access code')).toBeOnTheScreen()
+  })
+
+  it('says so when there is no connection', async () => {
+    api.flags.emailVerification = false
+    await enter()
+    api.online = false
+    await press('Continue')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/We could not sign you in.*Check your connection/)
+  })
+})
+
 describe('writing', () => {
   it('saves a memory with its details and a date, and shows it at the start', async () => {
     await openSignedIn()
@@ -115,6 +161,22 @@ describe('writing', () => {
     expect(body).toMatchObject({ text: 'I lent my ladder to Carlos', person: 'Carlos', place: null, item: null })
     const dueAt = new Date((body.task as { dueAt: string }).dueAt)
     expect([dueAt.getHours(), dueAt.getMinutes()]).toEqual([14, 30])
+  })
+
+  it('saves each memory in the language of the phone, or the one chosen in Settings', async () => {
+    await openSignedIn()
+    await press('Save my first memory')
+    await write('Your memory · required', 'The keys are in the drawer')
+    await press('Save memory')
+    await button(/The keys are in the drawer/)
+    await press('Settings')
+    await user.press(await screen.findByRole('radio', { name: 'Español' }))
+    await press('Back')
+    await press('Save a memory')
+    await write('Your memory · required', 'Las llaves están en el cajón')
+    await press('Save memory')
+    await button(/Las llaves están en el cajón/)
+    expect(api.callsTo('POST', '/memories').map((call) => call.body.language)).toEqual(['en', 'es'])
   })
 
   it('does not send an empty memory', async () => {
@@ -172,7 +234,19 @@ describe('editing', () => {
     await press('Save changes')
     expect(await screen.findByText('Changes saved.')).toBeOnTheScreen()
     expect(await screen.findByText('I lent my big ladder')).toBeOnTheScreen()
-    expect(api.callsTo('PATCH', /./)[0]?.body).toEqual({ text: 'I lent my big ladder', updatedAt: memory.updatedAt })
+    expect(api.callsTo('PATCH', /./)[0]?.body).toEqual({
+      text: 'I lent my big ladder',
+      language: 'en',
+      updatedAt: memory.updatedAt,
+    })
+  })
+
+  it('keeps the language of the text when only a detail changes', async () => {
+    const memory = await openEdit()
+    await replace('Person', 'Carla')
+    await press('Save changes')
+    expect(await screen.findByText('Changes saved.')).toBeOnTheScreen()
+    expect(api.callsTo('PATCH', /./)[0]?.body).toEqual({ person: 'Carla', updatedAt: memory.updatedAt })
   })
 
   it('does not lose anything if it changed on another device', async () => {
@@ -488,7 +562,8 @@ it('shows nothing of the previous account to the next one', async () => {
   expect(screen.queryByText('A secret of Ana')).toBeNull()
   await act(async () => release())
   expect(await heading('What matters has a place')).toBeOnTheScreen()
-  expect(await AsyncStorage.getAllKeys()).toEqual([])
+  // The flags are the same for everyone.
+  expect(await AsyncStorage.getAllKeys()).toEqual(['recuerda.flags'])
 })
 
 it('warns before signing out with a draft', async () => {

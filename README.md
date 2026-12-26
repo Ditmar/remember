@@ -61,6 +61,8 @@ src/
   api/              The client of the API. The only place that uses fetch.
   session/          Who is signed in, and the tokens.
   reminders/        The notifications of the phone. Only phone.ts knows the library.
+  flags/            Which features are on. The API decides.
+  language/         The language people write and speak in.
   voice/            Turns the voice into text. Only recognizer.ts knows the library.
   storage/          What is kept on the device, behind one small interface.
   services.ts       Puts the pieces together. To change the storage or the API, start here.
@@ -77,12 +79,28 @@ Good to know before changing something:
 - **Drafts are written to the device with every change.** They belong to one account: they survive an expired session, and are removed on signing out.
 - **When a session ends, everything on its way is cancelled** and what was loaded is forgotten, so the next account never sees it.
 - **Days are counted in the time zone of the device**, on the calendar, because some have 23 or 25 hours.
+- **Each memory is saved with its language** (`es`, `en`…): the one of the phone, or the one chosen in Settings (`src/language/`). The API reads each memory in it when searching by words, so "llave" finds "llaves". Changing the text sends the language again; changing only a detail or the date does not.
 
 ### Where the tokens are kept
 
 On iOS and Android, in the Keychain and the Keystore (`expo-secure-store`). A browser has no place that is safe from scripts running on the page, so on the web they are in `sessionStorage`: each tab has its own session, and closing it ends it. If the web version becomes important, the safer option is a cookie that scripts cannot read, which needs changes in the API.
 
 Drafts and the theme are in the normal storage of the device, which is not encrypted. In a browser, a draft stays there until the person signs out or saves it.
+
+### Feature flags
+
+The API says which features are on (`GET /v1/flags`), so they change in the published app without a new version. `src/flags/flags.ts` has the ones this app knows, with the value to use until the API answers. They are asked for when the app opens and when it comes back, and the last answer is kept for when there is no connection.
+
+To add one, define it in the API (its README explains how), add it to `defaults`, and use it:
+
+```tsx
+const enabled = useFlag('yourFlag')      // in a screen, and it follows the changes
+if (flags.isOn('yourFlag')) { … }        // anywhere else
+```
+
+A flag only hides things in the app: what must not be done has to be refused by the API.
+
+- **`emailVerification`:** when it is off, signing in only asks for the email. If the API still wants a code for that account, the app asks for it.
 
 ### Reminders
 
@@ -100,7 +118,7 @@ The phone schedules them itself (`expo-notifications`), so they arrive without a
 The phone turns the voice into text (`expo-speech-recognition`) and the text goes to the same field where people write, so it can be corrected before saving. The recording is never kept and never reaches our API.
 
 - **On the phone if it can:** it tries that first, which works without a connection. If the phone does not have the language, Google or Apple does it, and then the audio goes to them.
-- **Language:** the one of the phone, or the one chosen in Settings. If the phone does not have the variant of the country, it uses the closest one of the same language.
+- **Language:** the same one the memories are written in. If the phone does not have the variant of the country, it uses the closest one of the same language.
 - **The microphone stops** when the person stops speaking, writes, saves, changes screen or leaves the app.
 - **Without it** (Expo Go, the web, or a phone with no such service) the button does not appear.
 

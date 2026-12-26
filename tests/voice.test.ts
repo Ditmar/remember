@@ -1,14 +1,6 @@
 import { closest, spokenLocale } from '@/voice/languages'
 import { addHeard, type Ending, type Recognizer, type RecognizerEvents, Voice } from '@/voice/voice'
 
-const memory = () => {
-  const saved = new Map<string, string>()
-  return {
-    get: async (key: string) => saved.get(key) ?? null,
-    set: async (key: string, value: string) => void saved.set(key, value),
-    remove: async (key: string) => void saved.delete(key),
-  }
-}
 const settle = async () => {
   for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
 }
@@ -62,7 +54,7 @@ describe('Voice', () => {
   let voice: Voice
   beforeEach(() => {
     phone = new FakeRecognizer()
-    voice = new Voice(phone, memory())
+    voice = new Voice(phone, { getChoice: () => 'phone' })
   })
   afterEach(() => jest.useRealTimers())
 
@@ -150,13 +142,5 @@ describe('Voice', () => {
     jest.advanceTimersByTime(3000)
     expect(phone.cancelled).toBe(1)
     expect(heard.onEnd).toHaveBeenCalledWith(null)
-  })
-
-  it('remembers the language that was chosen', async () => {
-    const storage = memory()
-    new Voice(phone, storage).setLanguage('en')
-    const later = new Voice(phone, storage)
-    await later.start()
-    expect(later.getLanguage()).toBe('en')
   })
 })

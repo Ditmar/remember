@@ -1,7 +1,10 @@
+import { getLocales } from 'expo-localization'
 import type { ThemePreference } from '@/design-system'
 import { AccountApi } from './api/account'
 import { createHttp } from './api/http'
 import { MemoriesApi } from './api/memories'
+import { Flags } from './flags/flags'
+import { Language } from './language/language'
 import { phone } from './reminders/phone'
 import { Reminders } from './reminders/reminders'
 import { Session } from './session/session'
@@ -19,8 +22,10 @@ export type Services = ReturnType<typeof createServices>
 /** The only place that chooses which storage and which API are used. */
 export function createServices(baseUrl: string) {
   const http = createHttp({ baseUrl })
+  const flags = new Flags(http, deviceStorage)
   const drafts = new Drafts(deviceStorage)
   const reminders = new Reminders(phone, deviceStorage)
+  const language = new Language(deviceStorage, () => getLocales().map(({ languageTag }) => languageTag))
   const session = new Session({
     http,
     account: new AccountApi(http),
@@ -28,11 +33,13 @@ export function createServices(baseUrl: string) {
     kept: [drafts, reminders],
   })
   return {
+    flags,
     session,
     drafts,
     reminders,
-    voice: new Voice(recognizer, deviceStorage),
-    memories: new MemoriesApi(session.send),
+    language,
+    voice: new Voice(recognizer, language),
+    memories: new MemoriesApi(session.send, language.code),
     theme: {
       async get(): Promise<ThemePreference> {
         const saved = await deviceStorage.get(THEME).catch(() => null)

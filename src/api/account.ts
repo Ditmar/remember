@@ -37,6 +37,11 @@ export class AccountApi {
     return this.http({ method: 'POST', path: '/auth/sessions', body: { codeId, code }, parse: credentials })
   }
 
+  /** Only works while the `emailVerification` flag is off. If not, it fails with `code_required`. */
+  signInWithoutCode(email: string): Promise<Credentials> {
+    return this.http({ method: 'POST', path: '/auth/sessions/without-code', body: { email }, parse: credentials })
+  }
+
   refresh(refreshToken: string): Promise<Credentials> {
     return this.http({ method: 'POST', path: '/auth/sessions/refresh', body: { refreshToken }, parse: credentials })
   }

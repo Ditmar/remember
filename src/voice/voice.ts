@@ -1,7 +1,6 @@
-import type { Storage } from '@/storage/storage'
-import { closest, spokenLocale, type VoiceLanguage } from './languages'
+import type { Language } from '@/language/language'
+import { closest, spokenLocale } from './languages'
 
-const KEY = 'recuerda.voice.language'
 /** How long to wait for the phone to finish by itself. */
 const PATIENCE = 3000
 
@@ -47,36 +46,17 @@ export interface Listening {
 
 /** Writes what the person says. The recording is never kept, and never reaches our API. */
 export class Voice {
-  private language: VoiceLanguage = 'phone'
-  private readonly subscribers = new Set<() => void>()
   private current: Listening | null = null
   /** Settled when the recognizer is free again. */
   private busy: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly recognizer: Recognizer,
-    private readonly storage: Storage,
+    private readonly language: Pick<Language, 'getChoice'>,
   ) {}
 
   get available(): boolean {
     return this.recognizer.available
-  }
-
-  getLanguage = (): VoiceLanguage => this.language
-
-  subscribe = (subscriber: () => void): (() => void) => {
-    this.subscribers.add(subscriber)
-    return () => this.subscribers.delete(subscriber)
-  }
-
-  async start(): Promise<void> {
-    const saved = await this.storage.get(KEY).catch(() => null)
-    if (saved === 'en' || saved === 'es') this.change(saved)
-  }
-
-  setLanguage = (language: VoiceLanguage): void => {
-    this.change(language)
-    this.storage.set(KEY, language).catch(() => {})
   }
 
   openSettings = (): void => {
@@ -142,7 +122,7 @@ export class Voice {
     const run = async () => {
       if (!(await this.recognizer.allow())) return finish('blocked')
       const locales = await this.recognizer.locales()
-      const wanted = spokenLocale(this.language, locales.phone)
+      const wanted = spokenLocale(this.language.getChoice(), locales.phone)
       await this.free()
       if (over) return
       // On the phone if it can: it works without a connection and nobody else hears it.
@@ -162,10 +142,6 @@ export class Voice {
     clearTimeout(timer)
   }
 
-  private change(language: VoiceLanguage): void {
-    this.language = language
-    for (const subscriber of this.subscribers) subscriber()
-  }
 }
 
 /** Adds what was heard after what was already written. */

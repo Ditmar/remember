@@ -31,7 +31,7 @@ function open(secrets = memoryStorage(), device = memoryStorage()) {
   const http = createHttp({ baseUrl: 'https://api.test', timeout: 50 })
   const drafts = new Drafts(device)
   const session = new Session({ http, account: new AccountApi(http), secrets, kept: [drafts] })
-  return { session, drafts, secrets, device, memories: new MemoriesApi(session.send) }
+  return { session, drafts, secrets, device, memories: new MemoriesApi(session.send, () => 'en') }
 }
 
 async function signIn(app = open(), email = EMAIL) {
