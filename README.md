@@ -61,6 +61,7 @@ src/
   api/              The client of the API. The only place that uses fetch.
   session/          Who is signed in, and the tokens.
   reminders/        The notifications of the phone. Only phone.ts knows the library.
+  flags/            Which features are on. The API decides.
   language/         The language people write and speak in.
   voice/            Turns the voice into text. Only recognizer.ts knows the library.
   storage/          What is kept on the device, behind one small interface.
@@ -85,6 +86,21 @@ Good to know before changing something:
 On iOS and Android, in the Keychain and the Keystore (`expo-secure-store`). A browser has no place that is safe from scripts running on the page, so on the web they are in `sessionStorage`: each tab has its own session, and closing it ends it. If the web version becomes important, the safer option is a cookie that scripts cannot read, which needs changes in the API.
 
 Drafts and the theme are in the normal storage of the device, which is not encrypted. In a browser, a draft stays there until the person signs out or saves it.
+
+### Feature flags
+
+The API says which features are on (`GET /v1/flags`), so they change in the published app without a new version. `src/flags/flags.ts` has the ones this app knows, with the value to use until the API answers. They are asked for when the app opens and when it comes back, and the last answer is kept for when there is no connection.
+
+To add one, define it in the API (its README explains how), add it to `defaults`, and use it:
+
+```tsx
+const enabled = useFlag('yourFlag')      // in a screen, and it follows the changes
+if (flags.isOn('yourFlag')) { … }        // anywhere else
+```
+
+A flag only hides things in the app: what must not be done has to be refused by the API.
+
+- **`emailVerification`:** when it is off, signing in only asks for the email. If the API still wants a code for that account, the app asks for it.
 
 ### Reminders
 

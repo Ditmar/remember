@@ -28,6 +28,9 @@ export class FakeApi {
   readonly refresh = new Map<string, string>()
   searchMode: 'meaning' | 'keywords' = 'meaning'
   online = true
+  readonly flags: Record<string, boolean> = { emailVerification: true }
+  /** Emails that someone proved to own. */
+  readonly verified = new Set<string>()
   /** Runs before each answer. It can wait, fail or answer in place of the API. */
   before: (call: Call) => Promise<Answer | void> | Answer | void = () => {}
   /** The request arrives, but its answer gets lost. */
@@ -105,6 +108,14 @@ export class FakeApi {
 
   private answer({ method, path, body, token }: Call): Answer {
     const route = `${method} ${path.split('?')[0]}`
+    if (route === 'GET /flags') return { status: 200, body: { flags: this.flags } }
+    if (route === 'POST /auth/sessions/without-code') {
+      const email = body.email as string
+      if (this.flags.emailVerification || this.verified.has(email)) {
+        return error(403, 'code_required', 'Sign in with a code sent to your email.')
+      }
+      return { status: 200, body: this.open(email) }
+    }
     if (route === 'POST /auth/codes') {
       const codeId = `code-${++this.count}`
       this.codes.set(codeId, body.email as string)
@@ -113,6 +124,7 @@ export class FakeApi {
     if (route === 'POST /auth/sessions') {
       const email = this.codes.get(body.codeId as string)
       if (!email || body.code !== '482163') return error(401, 'invalid_code', "That code isn't right or has expired.")
+      this.verified.add(email)
       return { status: 200, body: this.open(email) }
     }
     if (route === 'POST /auth/sessions/refresh') {

@@ -59,7 +59,7 @@ describe('signing in', () => {
     await write('Email', 'ana@')
     await press('Send code')
     expect(await screen.findByRole('alert')).toHaveTextContent(/It should look like/)
-    expect(api.calls).toHaveLength(0)
+    expect(api.callsTo('POST', /^\/auth/)).toHaveLength(0)
 
     await replace('Email', ANA)
     await press('Send code')
@@ -86,6 +86,52 @@ describe('signing in', () => {
     api.online = false
     await press('Send code')
     expect(await screen.findByRole('alert')).toHaveTextContent(/We could not send the code.*Check your connection/)
+  })
+})
+
+describe('signing in without email verification', () => {
+  const enter = async () => {
+    await openApp()
+    await press('Get started')
+    await write('Email', ANA)
+  }
+
+  it('only asks for the email', async () => {
+    api.flags.emailVerification = false
+    await enter()
+    await press('Continue')
+    expect(await heading('What matters has a place')).toBeOnTheScreen()
+    expect(api.callsTo('POST', '/auth/codes')).toHaveLength(0)
+  })
+
+  it('asks for the code if the email was verified before', async () => {
+    api.flags.emailVerification = false
+    api.verified.add(ANA)
+    await enter()
+    await press('Continue')
+    await write('Access code', '482163')
+    expect(await heading('What matters has a place')).toBeOnTheScreen()
+  })
+
+  it('follows a change made while the app was open', async () => {
+    await enter()
+    api.flags.emailVerification = false
+    await press('Send code')
+    expect(await heading('What matters has a place')).toBeOnTheScreen()
+    await signOut()
+    api.flags.emailVerification = true
+    await press('Get started')
+    await write('Email', ANA)
+    await press('Continue')
+    expect(await screen.findByLabelText('Access code')).toBeOnTheScreen()
+  })
+
+  it('says so when there is no connection', async () => {
+    api.flags.emailVerification = false
+    await enter()
+    api.online = false
+    await press('Continue')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/We could not sign you in.*Check your connection/)
   })
 })
 
@@ -516,7 +562,8 @@ it('shows nothing of the previous account to the next one', async () => {
   expect(screen.queryByText('A secret of Ana')).toBeNull()
   await act(async () => release())
   expect(await heading('What matters has a place')).toBeOnTheScreen()
-  expect(await AsyncStorage.getAllKeys()).toEqual([])
+  // The flags are the same for everyone.
+  expect(await AsyncStorage.getAllKeys()).toEqual(['recuerda.flags'])
 })
 
 it('warns before signing out with a draft', async () => {

@@ -80,6 +80,17 @@ export class Session {
     await this.open(await this.ports.account.signIn(this.state.code.codeId, code), true)
   }
 
+  /** Returns false if this email needs a code: the API has the last word, whatever the flag says. */
+  async signInWithoutCode(email: string): Promise<boolean> {
+    try {
+      await this.open(await this.ports.account.signInWithoutCode(email), true)
+      return true
+    } catch (error) {
+      if (hasCode(error, 'code_required')) return false
+      throw error
+    }
+  }
+
   /** Always works, even without a connection. The server is told as soon as possible. */
   async signOut(): Promise<void> {
     const last = this.credentials
