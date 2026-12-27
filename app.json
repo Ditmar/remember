@@ -66,7 +66,7 @@
         {
           "photosPermission": "Recuerda adds the photos you choose to your memories.",
           "cameraPermission": "Recuerda uses the camera only to take the photos you add to your memories.",
-          "microphonePermission": false
+          "microphonePermission": "Recuerda listens only while you use the microphone, to write what you say."
         }
       ],
       [
