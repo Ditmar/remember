@@ -1,0 +1,93 @@
+name: Hotfix
+
+# Sends new JavaScript to the apps already installed, without the stores: they get it when
+# they open, and use it the next time. Only for builds with the same native code: a change to
+# app.json or to a library with native code needs a release.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'staging: Recuerda Test. production: the app people use.'
+        type: choice
+        options: [staging, production]
+        default: staging
+      message:
+        description: What it fixes
+        type: string
+        required: true
+      android:
+        description: Android
+        type: boolean
+        default: true
+      ios:
+        description: iOS
+        type: boolean
+        default: true
+
+concurrency:
+  group: hotfix-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/_check.yml
+
+  update:
+    name: Update ${{ inputs.environment }}
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Choose the phones
+        id: phones
+        env:
+          ANDROID: ${{ inputs.android }}
+          IOS: ${{ inputs.ios }}
+        run: |
+          if [ "$ANDROID" = true ] && [ "$IOS" = true ]; then platform=all
+          elif [ "$ANDROID" = true ]; then platform=android
+          elif [ "$IOS" = true ]; then platform=ios
+          else echo "::error::Choose Android, iOS or both."; exit 1
+          fi
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # The update is bundled here, not on EAS: it needs the same values as the build of its profile.
+      - name: Use the values of the build
+        env:
+          PROFILE: ${{ inputs.environment }}
+        run: jq -r --arg p "$PROFILE" '.build[$p].env // {} | to_entries[] | "\(.key)=\(.value)"' eas.json >> "$GITHUB_ENV"
+
+      - name: Publish on EAS
+        env:
+          PLATFORM: ${{ steps.phones.outputs.platform }}
+          CHANNEL: ${{ inputs.environment }}
+          ENVIRONMENT: ${{ inputs.environment == 'production' && 'production' || 'preview' }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          eas update --channel "$CHANNEL" --environment "$ENVIRONMENT" --platform "$PLATFORM" \
+            --message "$MESSAGE" --non-interactive --json > updates.json
+          {
+            echo "### Recuerda · hotfix $CHANNEL"
+            echo
+            echo "$MESSAGE"
+            echo
+            jq -r '.[] | "- **\(.platform)** runtime \(.runtimeVersion) · group \(.group)"' updates.json
+            echo
+            echo "To undo it: \`npx eas-cli update:rollback\`, or republish an earlier update on expo.dev."
+          } >> "$GITHUB_STEP_SUMMARY"

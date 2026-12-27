@@ -1,0 +1,41 @@
+name: Release
+
+# Sends the build to EAS and ends: follow it on expo.dev.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'staging: Recuerda Test, with the staging API. production: the app in the stores.'
+        type: choice
+        options: [staging, production]
+        default: staging
+      android:
+        description: Android
+        type: boolean
+        default: true
+      ios:
+        description: iOS
+        type: boolean
+        default: true
+      submit:
+        description: 'Send to Google Play and App Store Connect (production only)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: ./.github/workflows/_build.yml
+    with:
+      environment: ${{ inputs.environment }}
+      android: ${{ inputs.android }}
+      ios: ${{ inputs.ios }}
+      submit: ${{ inputs.submit }}
+      wait: false
+    secrets: inherit

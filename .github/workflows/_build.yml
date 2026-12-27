@@ -1,0 +1,87 @@
+name: Shared · Build
+
+# Checks the code and asks EAS to make the app. Called by Release and Release and wait.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      android:
+        type: boolean
+        required: true
+      ios:
+        type: boolean
+        required: true
+      submit:
+        type: boolean
+        required: true
+      wait:
+        type: boolean
+        required: true
+    secrets:
+      EXPO_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/_check.yml
+
+  build:
+    name: Build ${{ inputs.environment }}
+    needs: check
+    runs-on: ubuntu-latest
+    # Waiting covers the free queue of EAS; without waiting it only sends the work.
+    timeout-minutes: ${{ inputs.wait && 240 || 20 }}
+    # A GitHub environment with the same name can ask someone to approve production first.
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Choose the phones
+        id: phones
+        env:
+          ANDROID: ${{ inputs.android }}
+          IOS: ${{ inputs.ios }}
+        run: |
+          if [ "$ANDROID" = true ] && [ "$IOS" = true ]; then platform=all
+          elif [ "$ANDROID" = true ]; then platform=android
+          elif [ "$IOS" = true ]; then platform=ios
+          else echo "::error::Choose Android, iOS or both."; exit 1
+          fi
+          echo "platform=$platform" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build on EAS
+        env:
+          PLATFORM: ${{ steps.phones.outputs.platform }}
+          PROFILE: ${{ inputs.environment }}
+          SUBMIT: ${{ inputs.environment == 'production' && inputs.submit }}
+          WAIT: ${{ inputs.wait }}
+        run: |
+          args=(--platform "$PLATFORM" --profile "$PROFILE" --non-interactive --json)
+          # EAS sends to the stores itself when the build is done, even if this job has ended.
+          if [ "$SUBMIT" = true ]; then args+=(--auto-submit); fi
+          if [ "$WAIT" != true ]; then args+=(--no-wait); fi
+          eas build "${args[@]}" > builds.json
+          page="https://expo.dev/accounts/$(jq -r .expo.owner app.json)/projects/$(jq -r .expo.slug app.json)/builds"
+          {
+            echo "### Recuerda · $PROFILE"
+            echo
+            if [ "$WAIT" = true ]; then echo "Ready."; else echo "Sent to EAS: follow it on expo.dev or in the Expo app."; fi
+            if [ "$SUBMIT" = true ]; then echo "EAS sends it to the stores when it is ready."; fi
+            echo
+            jq -r '.[] | "- **\(.platform)** \(.appVersion // "") (\(.appBuildVersion // "…")): \(.status) · [EAS]('"$page"'/\(.id))"' builds.json
+          } >> "$GITHUB_STEP_SUMMARY"
