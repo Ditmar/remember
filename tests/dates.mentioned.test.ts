@@ -1,4 +1,4 @@
-import { findMentionedDate } from '@/domain/mentionedDate'
+import { findAskedDay, findMentionedDate } from '@/domain/mentionedDate'
 
 // Sunday, December 27, 2026, at 10:00 on the phone.
 const now = new Date(2026, 11, 27, 10, 0)
@@ -19,6 +19,8 @@ describe('a date in the words of the person', () => {
     ['hoy pagar la luz', 'hoy', at(12, 27, 11), false],
     ['pasado mañana es el cumpleaños de Ana', 'pasado mañana', at(12, 29, 9), false],
     ['el viernes devuelvo el libro', 'viernes', at(1, 1, 9), false],
+    ['el lunes 4 empiezo el gimnasio', 'lunes 4', at(1, 4, 9), false],
+    ['el lunes 28 a las 10 llamar a Ana', 'lunes 28 a las 10', at(12, 28, 10), true],
     ['el 5 de enero cita con el doctor', '5 de enero', at(1, 5, 9), false],
     ['el 5/1 cita con el doctor', '5/1', at(1, 5, 9), false],
     ['dentro de 3 días vence el seguro', 'dentro de 3 días', at(12, 30, 9), false],
@@ -57,5 +59,30 @@ describe('a date in the words of the person', () => {
   it('only reads the languages it knows', () => {
     expect(found('demain dentiste', 'fr')).toBeNull()
     expect(found('mañana dentista', 'es-BO')?.words).toBe('mañana')
+  })
+})
+
+describe('the day a question asks about', () => {
+  const day = (month: number, date: number) => at(month, date, 0)
+  const asked = (question: string, language = 'es') => {
+    const found = findAskedDay(question, language, now)
+    return found && [found.words, found.from, found.to]
+  }
+
+  it.each([
+    ['¿qué tengo que hacer el lunes 28?', 'lunes 28', day(12, 28), day(12, 29)],
+    ['qué tengo que hacer hoy', 'hoy', day(12, 27), day(12, 28)],
+    ['qué tengo mañana a las 3', 'mañana a las 3', day(12, 28), day(12, 29)],
+    ['qué hice ayer', 'ayer', day(12, 26), day(12, 27)],
+    ['qué tengo pasado mañana', 'pasado mañana', day(12, 29), day(12, 30)],
+    ['qué tengo el 5 de enero', '5 de enero', day(1, 5), day(1, 6)],
+  ])('%s', (question, words, from, to) => {
+    expect(asked(question)).toEqual([words, from, to])
+  })
+
+  it('also in English, and nothing without a day', () => {
+    expect(asked('what do I have to do tomorrow?', 'en')).toEqual(['tomorrow', day(12, 28), day(12, 29)])
+    expect(asked('¿a quién le presté la escalera?')).toBeNull()
+    expect(asked('¿dónde dejé las llaves en la mañana?')).toBeNull()
   })
 })

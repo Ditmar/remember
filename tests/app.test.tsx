@@ -725,6 +725,25 @@ describe('searching', () => {
     expect(screen.queryByText('Limited search')).toBeNull()
   })
 
+  it('brings the to-dos of the day it asks about, by their date and not their words', async () => {
+    const now = new Date()
+    const tomorrow = (hours: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, hours).toISOString()
+    api.add(ANA, { text: 'Go to the dentist', task: { dueAt: tomorrow(15), completedAt: null } })
+    api.add(ANA, { text: 'Call the bank', task: { dueAt: tomorrow(9), completedAt: tomorrow(8) } })
+    api.add(ANA, { text: 'Water the plants', task: { dueAt: inDays(3), completedAt: null } })
+    await openSignedIn()
+    await user.press(await screen.findByRole('tab', { name: 'Search' }))
+    await user.type(await screen.findByLabelText('Search your memories'), 'What do I have to do tomorrow?', {
+      submitEditing: true,
+    })
+    expect(await screen.findByText('2 things to do')).toBeOnTheScreen()
+    // Not by their words: the search itself finds nothing.
+    expect(await screen.findByText('No matches found')).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /Go to the dentist/ })).toBeOnTheScreen()
+    expect(screen.getByRole('button', { name: /Call the bank/ })).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: /Water the plants/ })).toBeNull()
+  })
+
   it('says when there is nothing, and when the search is limited', async () => {
     await openSignedIn()
     api.searchMode = 'keywords'

@@ -171,6 +171,7 @@ When someone writes "mañana a las 3" or "next friday", the form offers that dat
 - **On the phone**, without AI and without sending anything: [chrono-node](https://github.com/wanasit/chrono) in Spanish and English, with fixes of its own for Spanish in `src/domain/mentionedDate.ts` ("pasado mañana", "por la noche", "a las 3" in the afternoon, a day and its time apart).
 - **From when it was written:** "mañana" in a memory saved last week was a week ago, so editing it offers nothing unless its words change.
 - Only dates to come, and only in Spanish and English: other languages offer nothing.
+- **In the search**, a question about a day ("¿qué tengo que hacer el lunes 28?", "what do I have tomorrow?", "¿qué hice ayer?") also brings, above the results, the to-dos of that day by their date, done or not: "mañana tengo dentista", saved the day before, is there although its words do not match. It needs the `dueFrom` and `dueTo` filters of the API; with an older API the app filters by itself what it receives.
 
 ## Design system
 

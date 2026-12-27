@@ -34,6 +34,25 @@ spanish.parsers.push({
   },
 })
 
+// "el lunes 4": the number says the day; Chrono only reads "lunes". The next 4th, this month or the next.
+spanish.parsers.push({
+  pattern: () =>
+    /(?<!\p{L})(?:lunes|martes|mi[ée]rcoles|jueves|viernes|s[áa]bado|domingo)\s+(\d{1,2})(?!\d)(?!\s*(?:de\s+\p{L}|[/.:-]))/iu,
+  extract({ reference }, match) {
+    const wanted = Number(match[1])
+    if (wanted < 1 || wanted > 31) return null
+    const today = reference.instant
+    for (let months = 0; months < 3; months++) {
+      const day = new Date(today.getFullYear(), today.getMonth() + months, wanted)
+      // A month without that day goes on to the next.
+      if (day.getDate() === wanted && atTime(day, 23, 59) >= today) {
+        return { year: day.getFullYear(), month: day.getMonth() + 1, day: wanted }
+      }
+    }
+    return null
+  },
+})
+
 const readers = { es: spanish, en: en.casual }
 
 /**
@@ -59,6 +78,26 @@ export function findMentionedDate(text: string, language: string, writtenAt: Dat
 
 const isOnlyTime = ({ start }: Result) =>
   start.isCertain('hour') && !start.isCertain('day') && !start.isCertain('weekday')
+
+/** The day a question asks about, such as "¿qué tengo que hacer el lunes 28?". */
+export interface AskedDay {
+  words: string
+  /** The start of the day, on the phone. */
+  from: Date
+  /** The start of the next one. */
+  to: Date
+}
+
+/** Unlike a date to come, it can also be one that has passed: "¿qué hice ayer?". */
+export function findAskedDay(question: string, language: string, now: Date): AskedDay | null {
+  const reader = readers[language.slice(0, 2) as keyof typeof readers]
+  const result = reader
+    ?.parse(question, now, { forwardDate: true })
+    .find((found) => !isPartOfDay(question, found) && !isOnlyTime(found))
+  if (!result) return null
+  const from = atTime(result.start.date(), 0, 0)
+  return { words: result.text, from, to: addDays(from, 1) }
+}
 
 /** "En la mañana" is the morning, not tomorrow. */
 function isPartOfDay(text: string, { index, text: words }: Result): boolean {

@@ -21,9 +21,11 @@ import { useSearch } from '../memories/queries'
 import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
+import { DayTasks } from './DayTasks'
 
 export function SearchScreen() {
   const { search: t } = useTexts()
+  const now = useNow()
   const [text, setText] = useState('')
   const [question, setQuestion] = useState('')
 
@@ -57,7 +59,10 @@ export function SearchScreen() {
       {question === '' ? (
         <Examples onAsk={ask} />
       ) : (
-        <Results question={question} onCancel={() => setQuestion('')} />
+        <>
+          <DayTasks question={question} now={now} />
+          <Results question={question} onCancel={() => setQuestion('')} />
+        </>
       )}
     </AppScreen>
   )
