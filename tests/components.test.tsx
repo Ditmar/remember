@@ -8,6 +8,7 @@ import {
   ConfirmationDialog,
   DatePicker,
   DetailChip,
+  SuggestionChip,
   IconButton,
   LocaleProvider,
   MemoryCard,
@@ -167,6 +168,25 @@ it('DetailChip invites, edits and removes', async () => {
   await user.press(screen.getByRole('button', { name: 'Remove person: Carlos' }))
   expect(onPress).toHaveBeenCalledTimes(1)
   expect(onRemove).toHaveBeenCalledTimes(1)
+})
+
+it('SuggestionChip is applied or dismissed only by the person, each with its own name', async () => {
+  const onPress = jest.fn()
+  const onDismiss = jest.fn()
+  await renderInApp(
+    <SuggestionChip
+      icon="calendar"
+      label="Add the date: Tomorrow · 3:30 PM"
+      accessibilityLabel="You wrote “tomorrow at 3:30”. Add the date: Tomorrow · 3:30 PM"
+      onPress={onPress}
+      dismissLabel="Do not add this date"
+      onDismiss={onDismiss}
+    />,
+  )
+  await user.press(screen.getByRole('button', { name: /^You wrote/ }))
+  await user.press(screen.getByRole('button', { name: 'Do not add this date' }))
+  expect(onPress).toHaveBeenCalledTimes(1)
+  expect(onDismiss).toHaveBeenCalledTimes(1)
 })
 
 it('ReminderCard opens and completes with separate controls, and says its state in words', async () => {

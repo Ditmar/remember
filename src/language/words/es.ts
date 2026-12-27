@@ -227,6 +227,12 @@ export const es: Words = {
     pending: 'Marcar como pendiente',
     pendingHelper: 'Actívalo para algo que tienes que hacer. Puedes agregar una fecha.',
     details: 'Detalles opcionales',
+    suggestion: {
+      label: (when) => `Agregar la fecha: ${when}`,
+      accessibilityLabel: (words, when) =>
+        `Escribiste “${words}”. Agregar la fecha: ${when}. Abre el calendario para revisarla.`,
+      dismiss: 'No agregar esta fecha',
+    },
     photos: {
       title: 'Fotos',
       take: 'Tomar una foto',

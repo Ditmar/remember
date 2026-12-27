@@ -666,6 +666,54 @@ describe('photos', () => {
   })
 })
 
+describe('a date in the words', () => {
+  const tomorrowAt = (hours: number, minutes: number) => {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, hours, minutes).toISOString()
+  }
+
+  it('is offered, and the calendar confirms it before it is used', async () => {
+    await openSignedIn()
+    await press('Save a memory')
+    await write('Your memory · required', 'Tomorrow at 3:30 pm I have to go to the dentist')
+    await press(/^You wrote “Tomorrow at 3:30 pm”\. Add the date: Tomorrow · 3:30 PM/)
+    await press('Use this date')
+    expect(await screen.findByRole('switch', { name: 'Mark as pending' })).toBeChecked()
+    expect(screen.queryByRole('button', { name: /^You wrote/ })).toBeNull()
+    await press('Save memory')
+    await screen.findByText('Memory saved. You can find it now.')
+    expect(api.callsTo('POST', '/memories')[0]?.body).toMatchObject({
+      text: 'Tomorrow at 3:30 pm I have to go to the dentist',
+      task: { dueAt: tomorrowAt(15, 30) },
+    })
+  })
+
+  it('is never applied by itself, and can be dismissed', async () => {
+    await openSignedIn()
+    await press('Save a memory')
+    await write('Your memory · required', 'Tomorrow call Ana')
+    await press('Do not add this date')
+    expect(screen.queryByRole('button', { name: /^You wrote/ })).toBeNull()
+    await press('Save memory')
+    await screen.findByText('Memory saved. You can find it now.')
+    expect(api.callsTo('POST', '/memories')[0]?.body).toMatchObject({ task: null })
+  })
+
+  it('counts from when the memory was saved, unless its words change', async () => {
+    // Saved weeks ago: that tomorrow has passed.
+    api.add(ANA, { text: 'Tomorrow I have the dentist' })
+    await openSignedIn()
+    await press(/Tomorrow I have the dentist/)
+    await press('Edit memory')
+    await screen.findByLabelText('Your memory · required')
+    // Longer than the suggestion waits for the person to stop writing.
+    await act(async () => jest.advanceTimersByTime(500))
+    expect(screen.queryByRole('button', { name: /^You wrote/ })).toBeNull()
+    await write('Your memory · required', ' at 9 am')
+    expect(await button(/^You wrote “Tomorrow”\. Add the date: Tomorrow · 9:00 AM/)).toBeOnTheScreen()
+  })
+})
+
 describe('searching', () => {
   it('finds the original words, and points at the person', async () => {
     api.add(ANA, { text: 'I lent my ladder to Carlos on Sunday', person: 'Carlos' })

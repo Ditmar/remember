@@ -14,6 +14,7 @@ import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
 import { DetailFields } from './DetailFields'
+import { DateSuggestion } from './DateSuggestion'
 import { DueFields } from './DueFields'
 import { PhotoFields } from './PhotoFields'
 import { rememberChange } from './queries'
@@ -35,7 +36,7 @@ interface MemoryFormProps {
 type Problem = { kind: 'failed'; message: string } | { kind: 'conflict'; latest: Memory } | { kind: 'deleted' }
 
 export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, onBack, onSaved }: MemoryFormProps) {
-  const { memories, reminders, photos } = useServices()
+  const { memories, reminders, photos, language } = useServices()
   const { form: t, errors: errorWords, dates } = useTexts()
   const client = useQueryClient()
   const now = useNow()
@@ -179,6 +180,15 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         action={voice.available && <VoiceButton voice={voice} label={t.speak} disabled={saving} />}
       />
       <VoiceMessage voice={voice} />
+      <DateSuggestion
+        text={draft.text}
+        dueAt={draft.dueAt}
+        language={language.code()}
+        writtenAt={writtenAt(draft, now)}
+        now={now}
+        onChoose={(dueAt) => change({ pending: true, dueAt })}
+        disabled={saving}
+      />
       <DetailFields
         draft={draft}
         errors={errors}
@@ -234,6 +244,11 @@ function photoMessage(error: ApiError, words: Texts['form']['photos']): string |
   if (hasCode(error, 'feature_off')) return words.off
   if (hasCode(error, 'too_large', 'invalid_photo')) return words.failed.message
   return null
+}
+
+/** "Tomorrow" in a memory saved last week was a week ago, unless the person is writing it now. */
+function writtenAt({ original, text }: Draft, now: Date): Date {
+  return original && original.text === text.trim() ? new Date(original.createdAt) : now
 }
 
 const isToCome = ({ task }: Memory) =>

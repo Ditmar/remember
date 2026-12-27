@@ -177,6 +177,12 @@ export const en = {
     pending: 'Mark as pending',
     pendingHelper: 'Turn it on for something you have to do. You can add a date.',
     details: 'Optional details',
+    suggestion: {
+      label: (when: string) => `Add the date: ${when}`,
+      accessibilityLabel: (words: string, when: string) =>
+        `You wrote “${words}”. Add the date: ${when}. It opens the calendar to check it.`,
+      dismiss: 'Do not add this date',
+    },
     photos: {
       title: 'Photos',
       take: 'Take a photo',
