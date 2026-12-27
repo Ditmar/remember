@@ -34,6 +34,14 @@ export function memory(value: unknown): Memory {
       const { dueAt, completedAt } = record(task)
       return { dueAt: nullable(dueAt, date), completedAt: nullable(completedAt, date) }
     }),
+    // An older API does not send them.
+    photos:
+      data.photos === undefined
+        ? []
+        : list(data.photos, (photo) => {
+            const { id, url } = record(photo)
+            return { id: string(id), url: string(url) }
+          }),
     createdAt: date(data.createdAt),
     updatedAt: date(data.updatedAt),
   }

@@ -3,12 +3,7 @@ import { type TextInputInstance, View } from 'react-native'
 import { DetailChip, makeStyles, Text, TextField } from '@/design-system'
 import type { Draft, DraftErrors } from '@/domain/draft'
 import { type DetailName, detailNames } from '@/domain/memory'
-
-const fields: Record<DetailName, { label: string; placeholder: string }> = {
-  person: { label: 'Person', placeholder: 'For example, Carlos' },
-  place: { label: 'Place', placeholder: 'For example, the garage' },
-  item: { label: 'Item', placeholder: 'For example, the ladder' },
-}
+import { useTexts } from '@/ui/ServicesProvider'
 
 interface DetailFieldsProps {
   draft: Draft
@@ -21,13 +16,15 @@ interface DetailFieldsProps {
 /** Details that people write by hand. A chip opens its field; one with something in it stays open. */
 export function DetailFields({ draft, errors, onChange, disabled, refs }: DetailFieldsProps) {
   const styles = useStyles()
+  const { form: t } = useTexts()
+  const fields = t.detail
   const [opened, setOpened] = useState<readonly DetailName[]>(() => detailNames.filter((name) => draft[name] !== ''))
   const isOpen = (name: DetailName) => opened.includes(name) || draft[name] !== ''
   const closed = detailNames.filter((name) => !isOpen(name))
   return (
     <View style={styles.details}>
       <Text variant="label" heading={3}>
-        Optional details
+        {t.details}
       </Text>
       {detailNames.filter(isOpen).map((name) => (
         <TextField

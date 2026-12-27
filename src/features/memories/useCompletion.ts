@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, explain, hasCode } from '@/domain/errors'
 import type { Memory } from '@/domain/memory'
-import { useServices } from '@/ui/ServicesProvider'
+import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { rememberChange } from './queries'
 
@@ -13,6 +13,7 @@ import { rememberChange } from './queries'
 export function useCompletion({ announce = true } = {}) {
   const { memories } = useServices()
   const { show } = useSnackbar()
+  const { memory: t, errors } = useTexts()
   const client = useQueryClient()
   const [changing, setChanging] = useState<Readonly<Record<string, boolean>>>({})
 
@@ -24,13 +25,13 @@ export function useCompletion({ announce = true } = {}) {
       if (!announce) return
       show({
         tone: 'success',
-        message: completed ? 'Done. It is no longer pending.' : 'It is pending again.',
-        ...(completed && { action: { label: 'Undo', onPress: () => void setCompleted({ id }, false) } }),
+        message: completed ? t.completed : t.pendingAgain,
+        ...(completed && { action: { label: t.undo, onPress: () => void setCompleted({ id }, false) } }),
       })
     } catch (error) {
       // If the session ended, the app is already asking to sign in.
       if (error instanceof ApiError && !hasCode(error, 'unauthenticated')) {
-        show({ tone: 'error', message: `We could not change it. ${explain(error)}` })
+        show({ tone: 'error', message: `${t.notChanged} ${explain(error, errors)}` })
       }
     } finally {
       setChanging(({ [id]: _, ...others }) => others)

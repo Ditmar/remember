@@ -1,5 +1,5 @@
 import { act, screen, userEvent } from '@testing-library/react-native'
-import { useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { Dimensions, Text } from 'react-native'
 import {
   Button,
@@ -9,6 +9,7 @@ import {
   DatePicker,
   DetailChip,
   IconButton,
+  LocaleProvider,
   MemoryCard,
   NavigationBar,
   Notice,
@@ -25,6 +26,7 @@ import {
   useTheme,
   useThemePreference,
 } from '@/design-system'
+import { textsFor } from '@/language/texts'
 import { renderInApp } from './render'
 
 const user = userEvent.setup()
@@ -341,5 +343,34 @@ describe('TimePicker', () => {
 
   it('keeps a minute that is not in the list', async () => {
     expect(await choose(14, 32, 'Hour 3')).toEqual([15, 32])
+  })
+})
+
+describe('in the language of the app', () => {
+  const spanish = textsFor('es', 'es-BO', { uses24hourClock: true, firstWeekday: 2 }).locale
+  const inSpanish = (ui: ReactElement) => renderInApp(<LocaleProvider value={spanish}>{ui}</LocaleProvider>)
+
+  it('writes the calendar in it, with the week starting on Monday', async () => {
+    const onConfirm = jest.fn()
+    await inSpanish(<DatePicker visible min={new Date(2026, 10, 9, 15)} value={null} onConfirm={onConfirm} onCancel={jest.fn()} />)
+    expect(screen.getByText('Noviembre de 2026')).toBeOnTheScreen()
+    const initials = screen.getAllByText(/^[DLMXJVS]$/, { includeHiddenElements: true })
+    expect(initials.map((initial) => initial.props.children)).toEqual(['L', 'M', 'X', 'J', 'V', 'S', 'D'])
+    // November 2026 starts on a Sunday: the last day of the first week.
+    expect(screen.getAllByRole('radio')[0]).toHaveAccessibleName('Domingo, 1 de noviembre de 2026')
+    await user.press(screen.getByRole('radio', { name: 'Martes, 10 de noviembre de 2026' }))
+    await user.press(screen.getByRole('button', { name: 'Usar esta fecha' }))
+    expect(onConfirm).toHaveBeenCalledWith(new Date(2026, 10, 10))
+  })
+
+  it('uses the clock of the phone', async () => {
+    const onConfirm = jest.fn()
+    await inSpanish(<TimePicker visible hours={9} minutes={0} onConfirm={onConfirm} onCancel={jest.fn()} />)
+    expect(screen.queryByRole('radio', { name: 'p. m.' })).toBeNull()
+    await user.press(screen.getByRole('radio', { name: 'Hora 18' }))
+    await user.press(screen.getByRole('radio', { name: 'Minutos 30' }))
+    expect(screen.getByText('18:30')).toBeOnTheScreen()
+    await user.press(screen.getByRole('button', { name: 'Usar esta hora' }))
+    expect(onConfirm).toHaveBeenCalledWith(18, 30)
   })
 })

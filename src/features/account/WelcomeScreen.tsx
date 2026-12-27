@@ -2,17 +2,19 @@ import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 import { Button, makeStyles, Text } from '@/design-system'
 import { AppScreen } from '@/ui/AppScreen'
+import { useTexts } from '@/ui/ServicesProvider'
 
 export function WelcomeScreen() {
   const styles = useStyles()
   const router = useRouter()
+  const { welcome: t } = useTexts()
   return (
     <AppScreen
       footer={
         <>
-          <Button label="Get started" onPress={() => router.push('/sign-in')} />
+          <Button label={t.start} onPress={() => router.push('/sign-in')} />
           <Text variant="auxiliary" color="muted" style={styles.centered}>
-            Your personal memory, always with you.
+            {t.tagline}
           </Text>
         </>
       }
@@ -21,19 +23,19 @@ export function WelcomeScreen() {
         RECUERDA
       </Text>
       <Text variant="display" heading={1} maxFontSizeMultiplier={1.4}>
-        What matters deserves to be remembered.
+        {t.title}
       </Text>
-      <Text color="muted">Save small details of your day, and find them when you need them.</Text>
+      <Text color="muted">{t.intro}</Text>
       <View style={styles.example}>
         <View style={styles.memory}>
           <Text variant="auxiliaryStrong" color="primary">
-            For when you need it
+            {t.example.label}
           </Text>
-          <Text variant="bodyStrong">I left a copy of the keys in the blue box.</Text>
+          <Text variant="bodyStrong">{t.example.memory}</Text>
         </View>
         <View style={styles.question}>
-          <Text variant="bodyStrong">Where did I leave the keys?</Text>
-          <Text variant="auxiliary">Saved by you. One question away.</Text>
+          <Text variant="bodyStrong">{t.example.question}</Text>
+          <Text variant="auxiliary">{t.example.answer}</Text>
         </View>
       </View>
     </AppScreen>

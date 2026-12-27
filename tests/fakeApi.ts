@@ -4,6 +4,8 @@ interface Call {
   method: string
   path: string
   body: Record<string, unknown>
+  /** What was sent as it is, such as a photo. */
+  file: { data: unknown; type: string } | undefined
   token: string | undefined
 }
 
@@ -28,7 +30,7 @@ export class FakeApi {
   readonly refresh = new Map<string, string>()
   searchMode: 'meaning' | 'keywords' = 'meaning'
   online = true
-  readonly flags: Record<string, boolean> = { emailVerification: true }
+  readonly flags: Record<string, boolean> = { emailVerification: true, photos: true }
   /** Emails that someone proved to own. */
   readonly verified = new Set<string>()
   /** Runs before each answer. It can wait, fail or answer in place of the API. */
@@ -45,7 +47,8 @@ export class FakeApi {
     const call: Call = {
       method: init.method ?? 'GET',
       path: pathname.replace('/v1', '') + search,
-      body: init.body ? JSON.parse(init.body as string) : {},
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : {},
+      file: init.body && typeof init.body !== 'string' ? { data: init.body, type: headers['Content-Type'] ?? '' } : undefined,
       token: headers.Authorization?.replace('Bearer ', ''),
     }
     this.calls.push(call)
@@ -73,7 +76,7 @@ export class FakeApi {
   add(owner: string, memory: Partial<Memory> & { text: string }): FakeMemory {
     const now = this.now()
     const id = `00000000-0000-4000-8000-${String(++this.count).padStart(12, '0')}`
-    const saved = { id, person: null, place: null, item: null, task: null, createdAt: now, updatedAt: now, ...memory, owner }
+    const saved = { id, person: null, place: null, item: null, task: null, photos: [], createdAt: now, updatedAt: now, ...memory, owner }
     this.memories.set(saved.id, saved)
     return saved
   }
@@ -106,7 +109,7 @@ export class FakeApi {
     return new Date(this.clock).toISOString()
   }
 
-  private answer({ method, path, body, token }: Call): Answer {
+  private answer({ method, path, body, file, token }: Call): Answer {
     const route = `${method} ${path.split('?')[0]}`
     if (route === 'GET /flags') return { status: 200, body: { flags: this.flags } }
     if (route === 'POST /auth/sessions/without-code') {
@@ -145,10 +148,28 @@ export class FakeApi {
       this.endSessions()
       return { status: 204 }
     }
-    return this.answerMemories(owner, method, path, body)
+    return this.answerMemories(owner, method, path, body, file)
   }
 
-  private answerMemories(owner: string, method: string, path: string, body: Call['body']): Answer {
+  private answerPhotos(memory: FakeMemory, method: string, photoId: string, file: Call['file']): Answer {
+    const existing = memory.photos.find(({ id }) => id === photoId)
+    if (method === 'DELETE') {
+      if (!existing) return error(404, 'not_found', "We couldn't find that photo.")
+      memory.photos = memory.photos.filter(({ id }) => id !== photoId)
+      return { status: 204 }
+    }
+    if (existing) return { status: 200, body: existing }
+    if (!this.flags.photos) return error(403, 'feature_off', 'Photos are not available right now.')
+    if (!(file?.data instanceof Uint8Array) || file.type !== 'image/jpeg') {
+      return error(415, 'invalid_photo', 'Use a photo in JPEG, PNG or WebP.')
+    }
+    if (memory.photos.length >= 4) return error(409, 'too_many_photos', 'A memory can have up to 4 photos.')
+    const photo = { id: photoId, url: `https://photos.test/${photoId}` }
+    memory.photos = [...memory.photos, photo]
+    return { status: 201, body: photo }
+  }
+
+  private answerMemories(owner: string, method: string, path: string, body: Call['body'], file: Call['file']): Answer {
     const mine = [...this.memories.values()]
       .filter((memory) => memory.owner === owner)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -183,9 +204,10 @@ export class FakeApi {
       return { status: 201, body: present(memory) }
     }
 
-    const [, , id = '', action] = path.split('/')
+    const [, , id = '', action, photoId = ''] = path.split('/')
     const memory = this.memories.get(id)
     if (!memory || memory.owner !== owner) return error(404, 'not_found', "We couldn't find that memory.")
+    if (action === 'photos') return this.answerPhotos(memory, method, photoId, file)
     if (method === 'DELETE') {
       this.memories.delete(id)
       return { status: 204 }

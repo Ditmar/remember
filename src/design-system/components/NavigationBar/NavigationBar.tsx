@@ -2,6 +2,7 @@ import { View } from 'react-native'
 import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/paths'
 import { Touchable } from '../../internal/Touchable'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { Text } from '../Text/Text'
 
@@ -13,19 +14,17 @@ export interface NavigationBarProps {
   onSave: () => void
 }
 
-const destinations: Record<Destination, { icon: IconName; label: string }> = {
-  home: { icon: 'home', label: 'Home' },
-  memories: { icon: 'note', label: 'Memories' },
-  search: { icon: 'search', label: 'Search' },
-}
+const icons: Record<Destination, IconName> = { home: 'home', memories: 'note', search: 'search' }
 // A bar cannot grow with very large text without covering the screen.
 const maxFontSizeMultiplier = 1.4
 
 export function NavigationBar({ current, onSelect, onSave }: NavigationBarProps) {
   const styles = useStyles()
+  const words = useWords().navigation
 
   const tab = (destination: Destination) => {
-    const { icon, label } = destinations[destination]
+    const icon = icons[destination]
+    const label = words[destination]
     const selected = destination === current
     return (
       <Touchable
@@ -50,12 +49,12 @@ export function NavigationBar({ current, onSelect, onSave }: NavigationBarProps)
   }
 
   return (
-    <View role="tablist" aria-label="Main" style={styles.bar}>
+    <View role="tablist" aria-label={words.main} style={styles.bar}>
       {tab('home')}
       {tab('memories')}
       <Touchable
         role="button"
-        aria-label="Save a memory"
+        aria-label={words.saveMemory}
         onPress={onSave}
         style={styles.save}
         pressedStyle={styles.pressed}
@@ -70,7 +69,7 @@ export function NavigationBar({ current, onSelect, onSave }: NavigationBarProps)
           adjustsFontSizeToFit
           maxFontSizeMultiplier={maxFontSizeMultiplier}
         >
-          Save
+          {words.save}
         </Text>
       </Touchable>
       {tab('search')}

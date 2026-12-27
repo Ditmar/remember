@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Button, Notice } from '@/design-system'
 import { emptyDraft } from '@/domain/draft'
+import { useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
 import { FormTitle, MemoryForm } from './MemoryForm'
@@ -12,32 +13,36 @@ export function NewMemoryScreen() {
   const router = useRouter()
   const goBack = useGoBack()
   const { show } = useSnackbar()
+  const { form: t } = useTexts()
   const [copy, setCopy] = useState(0)
   const form = useDraft('new', () => emptyDraft(Crypto.randomUUID()))
   return (
     <MemoryForm
       // The fields start again when the draft is discarded.
       key={copy}
-      title="New memory"
-      saveLabel="Save memory"
+      title={t.newTitle}
+      saveLabel={t.save}
       form={form}
       autoFocus
       onBack={() => {
-        if (form.changed) show({ tone: 'success', message: 'Your draft is kept on this device.' }, { onNextScreen: true })
+        if (form.changed) show({ tone: 'success', message: t.draftKept }, { onNextScreen: true })
         goBack()
       }}
-      onSaved={() => {
-        show({ tone: 'success', message: 'Memory saved. You can find it now.' }, { onNextScreen: true })
+      onSaved={(_, lost) => {
+        show(
+          lost > 0 ? { tone: 'warning', message: t.photos.lost(lost) } : { tone: 'success', message: t.saved },
+          { onNextScreen: true },
+        )
         router.dismissTo('/')
       }}
     >
-      <FormTitle>{'What matters,\nin your words.'}</FormTitle>
+      <FormTitle>{t.heading}</FormTitle>
       {form.restored && (
         <>
-          <Notice tone="info" icon="note" title="Your draft is still here" message="Continue where you left off." />
+          <Notice tone="info" icon="note" title={t.draftRestored.title} message={t.draftRestored.message} />
           <Button
             variant="text"
-            label="Discard the draft"
+            label={t.discardDraft}
             onPress={() => {
               form.discard()
               setCopy(copy + 1)

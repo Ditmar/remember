@@ -7,10 +7,21 @@ export interface Memory {
   place: string | null
   item: string | null
   task: Task | null
+  /** The oldest first. */
+  photos: Photo[]
   createdAt: string
   /** Sent back exactly as received when editing. */
   updatedAt: string
 }
+
+export interface Photo {
+  id: string
+  /** It works for an hour, and does not change during that hour. */
+  url: string
+}
+
+/** The same limit as the API. */
+export const MAX_PHOTOS = 4
 
 export interface Task {
   dueAt: string | null

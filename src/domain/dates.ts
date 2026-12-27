@@ -3,17 +3,71 @@
  * calendar, never as 24 hours, because some have 23 or 25.
  */
 
-function formatter(options: Intl.DateTimeFormatOptions) {
-  const format = new Intl.DateTimeFormat('en-US', options)
-  // Some systems separate "PM" with a special space that not every font has.
-  return (date: Date) => format.format(date).replace(/\u202f/g, ' ')
+export interface DayWords {
+  today: string
+  yesterday: string
+  tomorrow: string
 }
 
-export const formatTime = formatter({ hour: 'numeric', minute: '2-digit' })
-const monthDay = formatter({ month: 'short', day: 'numeric' })
-const monthDayYear = formatter({ month: 'short', day: 'numeric', year: 'numeric' })
-const weekday = formatter({ weekday: 'short' })
-const longWeekday = formatter({ weekday: 'long' })
+export interface DateStyle {
+  /** For Intl: "es-BO". */
+  locale: string
+  /** 2:30 PM instead of 14:30. */
+  hour12: boolean
+}
+
+export type Dates = ReturnType<typeof datesIn>
+
+/** "jueves, 12 nov" starts a title: "Jueves, 12 nov". */
+const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
+
+/** How dates are written in one language. */
+export function datesIn({ locale, hour12 }: DateStyle, words: DayWords) {
+  function formatter(options: Intl.DateTimeFormatOptions) {
+    const format = new Intl.DateTimeFormat(locale, options)
+    // Some systems separate "PM" with a special space that not every font has.
+    return (date: Date) => format.format(date).replace(/[\u202f\u00a0]/g, ' ')
+  }
+  /** With the year only if it is another one. */
+  function day(options: Intl.DateTimeFormatOptions) {
+    const thisYear = formatter(options)
+    const otherYear = formatter({ ...options, year: 'numeric' })
+    return (date: Date, now: Date) => (sameYear(date, now) ? thisYear(date) : otherYear(date))
+  }
+
+  const formatTime = formatter({ hour: 'numeric', minute: '2-digit', hour12 })
+  const formatDay = day({ month: 'short', day: 'numeric' })
+  const monthDayYear = formatter({ month: 'short', day: 'numeric', year: 'numeric' })
+  const shortWeekday = day({ weekday: 'short', month: 'short', day: 'numeric' })
+  const longWeekday = day({ weekday: 'long', month: 'short', day: 'numeric' })
+  const longDay = formatter({ weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
+
+  return {
+    formatTime,
+    /** "Nov 8", with the year only if it is another one. */
+    formatDay,
+    /** "Nov 8 · 6:20 PM" */
+    formatSaved: (date: Date, now: Date) => `${formatDay(date, now)} · ${formatTime(date)}`,
+    /** "Nov 8, 2026 · 6:20 PM", for when there is room to be exact. */
+    formatExact: (date: Date) => `${monthDayYear(date)} · ${formatTime(date)}`,
+    /** "Thursday, Nov 12, 2026" */
+    formatLongDay: (date: Date) => capitalized(longDay(date)),
+    /** The title of a day in a list: "Yesterday · Sunday, Nov 8". */
+    formatDayTitle(date: Date, now: Date): string {
+      const name = longWeekday(date, now)
+      if (isSameDay(date, now)) return `${words.today} · ${name}`
+      if (isSameDay(date, addDays(now, -1))) return `${words.yesterday} · ${name}`
+      return capitalized(name)
+    },
+    /** When something has to be done: "Today · 2:30 PM" or "Thu, Nov 12 · 2:30 PM". */
+    formatDue(date: Date, now: Date): string {
+      let name = capitalized(shortWeekday(date, now))
+      if (isSameDay(date, now)) name = words.today
+      else if (isSameDay(date, addDays(now, 1))) name = words.tomorrow
+      return `${name} · ${formatTime(date)}`
+    },
+  }
+}
 
 const sameYear = (a: Date, b: Date) => a.getFullYear() === b.getFullYear()
 
@@ -23,38 +77,6 @@ export function addDays(date: Date, days: number): Date {
 
 export function isSameDay(a: Date, b: Date): boolean {
   return sameYear(a, b) && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-}
-
-/** "Nov 8", with the year only if it is another one. */
-export function formatDay(date: Date, now: Date): string {
-  return sameYear(date, now) ? monthDay(date) : monthDayYear(date)
-}
-
-/** "Nov 8 · 6:20 PM" */
-export function formatSaved(date: Date, now: Date): string {
-  return `${formatDay(date, now)} · ${formatTime(date)}`
-}
-
-/** "Nov 8, 2026 · 6:20 PM", for when there is room to be exact. */
-export const formatExact = (date: Date) => `${monthDayYear(date)} · ${formatTime(date)}`
-
-/** "Thursday, Nov 12, 2026" */
-export const formatLongDay = (date: Date) => `${longWeekday(date)}, ${monthDayYear(date)}`
-
-/** The title of a day in a list: "Yesterday · Sunday, Nov 8". */
-export function formatDayTitle(date: Date, now: Date): string {
-  const day = `${longWeekday(date)}, ${formatDay(date, now)}`
-  if (isSameDay(date, now)) return `Today · ${day}`
-  if (isSameDay(date, addDays(now, -1))) return `Yesterday · ${day}`
-  return day
-}
-
-/** When something has to be done: "Today · 2:30 PM" or "Thu, Nov 12 · 2:30 PM". */
-export function formatDue(date: Date, now: Date): string {
-  let day = `${weekday(date)}, ${formatDay(date, now)}`
-  if (isSameDay(date, now)) day = 'Today'
-  else if (isSameDay(date, addDays(now, 1))) day = 'Tomorrow'
-  return `${day} · ${formatTime(date)}`
 }
 
 export function atTime(day: Date, hours: number, minutes: number): Date {

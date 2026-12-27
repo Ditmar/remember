@@ -1,7 +1,7 @@
 import type { Memory } from '@/domain/memory'
 import type { KeptData } from '@/session/session'
 import type { Storage } from '@/storage/storage'
-import { type Alert, type AlertKey, alertsFor, type Permission, type Phone } from './alerts'
+import { type Alert, type AlertKey, type AlertWords, alertsFor, type Permission, type Phone } from './alerts'
 
 const KEY = 'recuerda.reminders'
 
@@ -33,6 +33,8 @@ export class Reminders implements KeptData {
   constructor(
     private readonly phone: Phone,
     private readonly storage: Storage,
+    /** In the language of the app at each moment. */
+    private readonly words: () => AlertWords,
   ) {}
 
   getStatus = (): RemindersStatus => {
@@ -59,7 +61,7 @@ export class Reminders implements KeptData {
   /** Asks for permission, only if it has never been answered and the person wants reminders. */
   async ask(): Promise<void> {
     if (this.getStatus() !== 'undecided') return
-    this.setPermission(await this.phone.ask().catch(() => this.permission))
+    this.setPermission(await this.phone.ask(this.words().channel).catch(() => this.permission))
   }
 
   async turn(on: boolean): Promise<void> {
@@ -93,6 +95,11 @@ export class Reminders implements KeptData {
     this.owner = ''
     this.memories = null
     await this.sync()
+  }
+
+  /** The language changed: the alerts to come are written again in the new one. */
+  rewrite = (): void => {
+    void this.sync()
   }
 
   /** Tells which memory to show. Those of another account are ignored. */
@@ -141,8 +148,9 @@ export class Reminders implements KeptData {
     const before = await this.phone.scheduled()
     const mine = before.filter((alert) => alert.owner === owner)
     // Until the list arrives, the ones that were there stay.
+    const words = this.words()
     const after =
-      !owner || status !== 'on' ? [] : memories ? alertsFor(owner, memories, new Date()) : mine
+      !owner || status !== 'on' ? [] : memories ? alertsFor(owner, memories, new Date(), words.title) : mine
 
     for (const { id } of before.filter((alert) => !after.some((other) => other.id === alert.id))) {
       if (this.changed) return
@@ -151,7 +159,7 @@ export class Reminders implements KeptData {
     for (const alert of after.filter((alert) => !before.some((other) => isSame(alert, other)))) {
       if (this.changed) return
       // One that fails, because its time has just come for example, must not stop the others.
-      await this.phone.schedule(alert).catch(() => {})
+      await this.phone.schedule(alert, words.channel).catch(() => {})
     }
   }
 
@@ -168,4 +176,5 @@ export class Reminders implements KeptData {
   }
 }
 
-const isSame = (a: Alert, b: Alert) => a.id === b.id && a.owner === b.owner && a.at === b.at && a.text === b.text
+const isSame = (a: Alert, b: Alert) =>
+  a.id === b.id && a.owner === b.owner && a.at === b.at && a.title === b.title && a.text === b.text

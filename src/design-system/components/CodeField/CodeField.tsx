@@ -2,6 +2,7 @@ import { type Ref, useImperativeHandle, useRef, useState } from 'react'
 import { StyleSheet, type TextInputInstance, View } from 'react-native'
 import { Field } from '../../internal/Field'
 import { Input } from '../../internal/Input'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { Text } from '../Text/Text'
 
@@ -30,13 +31,16 @@ export function CodeField({
   onChangeText,
   onComplete,
   length = 6,
-  label = 'Access code',
-  helper = `Type or paste the ${length} digits from your email.`,
+  label,
+  helper,
   error,
   disabled = false,
   autoFocus = false,
 }: CodeFieldProps) {
   const styles = useStyles()
+  const words = useWords().code
+  label ??= words.label
+  helper ??= words.helper(length)
   const input = useRef<TextInputInstance>(null)
   const [focused, setFocused] = useState(false)
   useImperativeHandle(ref, () => input.current as TextInputInstance, [])

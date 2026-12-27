@@ -4,15 +4,14 @@ import type { TextInputInstance } from 'react-native'
 import { AppHeader, Button, Notice, Text, TextField } from '@/design-system'
 import { explain, hasCode } from '@/domain/errors'
 import { AppScreen } from '@/ui/AppScreen'
-import { useFlag, useServices, useSessionState } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useSessionState, useTexts } from '@/ui/ServicesProvider'
 import { useGoBack } from '@/ui/useGoBack'
-
-const INVALID = 'Check the address. It should look like name@example.com.'
 
 export function SignInScreen() {
   const router = useRouter()
   const goBack = useGoBack('/welcome')
   const { session, flags } = useServices()
+  const { signIn: t, errors } = useTexts()
   const verifies = useFlag('emailVerification')
   const state = useSessionState()
   const known = state.status === 'signedOut' ? state : null
@@ -28,7 +27,7 @@ export function SignInScreen() {
     setProblem(undefined)
     const address = email.trim()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
-      setError(INVALID)
+      setError(t.invalid)
       field.current?.focus()
       return
     }
@@ -40,21 +39,21 @@ export function SignInScreen() {
       await session.requestCode(address)
       router.push('/verify')
     } catch (failure) {
-      if (hasCode(failure, 'invalid_input')) setError(INVALID)
-      else setProblem(explain(failure))
+      if (hasCode(failure, 'invalid_input')) setError(t.invalid)
+      else setProblem(explain(failure, errors))
     } finally {
       setSending(false)
     }
   }
 
-  const [label, busyLabel] = verifies ? ['Send code', 'Sending the code…'] : ['Continue', 'Signing in…']
-  const hint = verifies ? 'We will send you a 6-digit code.' : 'Check that it is right: you will sign in with it.'
+  const [label, busyLabel] = verifies ? [t.send, t.sending] : [t.continue, t.signingIn]
+  const hint = verifies ? t.willSend : t.checkIt
   return (
     <AppScreen
-      header={<AppHeader variant="back" title="Sign in" onBack={goBack} />}
+      header={<AppHeader variant="back" title={t.title} onBack={goBack} />}
       footer={
         <>
-          {problem !== undefined && <Notice tone="error" title={verifies ? 'We could not send the code' : 'We could not sign you in'} message={problem} />}
+          {problem !== undefined && <Notice tone="error" title={verifies ? t.notSent : t.notSignedIn} message={problem} />}
           <Button label={sending ? busyLabel : label} onPress={() => void send()} loading={sending} />
         </>
       }
@@ -62,22 +61,22 @@ export function SignInScreen() {
       {expired ? (
         <Notice
           tone="warning"
-          title="Sign in again"
-          message={`Your session ended. ${verifies ? 'We will send you a new code to continue.' : 'Write your email to continue.'}`}
+          title={t.again}
+          message={`${t.ended} ${verifies ? t.newCode : t.writeEmail}`}
         />
       ) : (
         <>
           <Text variant="title" heading={2}>
-            Welcome to RECUERDA
+            {t.welcome}
           </Text>
-          <Text color="muted">Sign in with your email, without passwords.</Text>
+          <Text color="muted">{t.intro}</Text>
         </>
       )}
       <TextField
         ref={field}
-        label="Email"
-        placeholder="name@example.com"
-        helper={`${hint}${expired ? '' : ' If it is your first time, it also creates your account.'}`}
+        label={t.email}
+        placeholder={t.placeholder}
+        helper={expired ? hint : `${hint} ${t.createsAccount}`}
         value={email}
         onChangeText={(value) => {
           setEmail(value)
@@ -94,13 +93,9 @@ export function SignInScreen() {
         enterKeyHint={verifies ? 'send' : 'go'}
       />
       {expired ? (
-        <Notice tone="info" icon="note" title="Nothing is lost" message="If you were writing, your draft is kept on this device." />
+        <Notice tone="info" icon="note" title={t.kept.title} message={t.kept.message} />
       ) : (
-        <Notice
-          tone="info"
-          title="A place for what matters"
-          message="Your memories are saved in your account, so that you can come back to them."
-        />
+        <Notice tone="info" title={t.place.title} message={t.place.message} />
       )}
     </AppScreen>
   )

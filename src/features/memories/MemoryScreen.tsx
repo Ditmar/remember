@@ -2,12 +2,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { AppHeader, Button, ConfirmationDialog, DetailChip, makeStyles, Notice, Text } from '@/design-system'
-import { formatExact, formatLongDay, formatTime } from '@/domain/dates'
+import { AppHeader, Button, ConfirmationDialog, DetailChip, makeStyles, Notice, PhotoThumbnail, Text } from '@/design-system'
 import { ApiError, explain, hasCode } from '@/domain/errors'
 import { detailNames, type Memory, taskStatus } from '@/domain/memory'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices } from '@/ui/ServicesProvider'
+import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
 import { useNow } from '@/ui/useNow'
@@ -16,8 +15,9 @@ import { forgetMemory } from './queries'
 import { useCompletion } from './useCompletion'
 
 export function MemoryScreen({ id }: { id: string }) {
+  const { memory: t } = useTexts()
   return (
-    <LoadedMemory id={id} title="Your memory">
+    <LoadedMemory id={id} title={t.title}>
       {(memory) => <Details memory={memory} />}
     </LoadedMemory>
   )
@@ -28,23 +28,24 @@ function Details({ memory }: { memory: Memory }) {
   const router = useRouter()
   const goBack = useGoBack('/memories')
   const { setCompleted, changing } = useCompletion({ announce: false })
-  const { id, text, task, createdAt } = memory
+  const { memory: t, dates } = useTexts()
+  const { id, text, task, photos, createdAt } = memory
   const details = detailNames.filter((name) => memory[name])
   return (
     <AppScreen
-      header={<AppHeader variant="back" title="Your memory" onBack={goBack} />}
+      header={<AppHeader variant="back" title={t.title} onBack={goBack} />}
       footer={
         <>
           {task && (
             <Button
-              label={task.completedAt ? 'Mark as pending again' : 'Mark as done'}
+              label={task.completedAt ? t.markPending : t.markDone}
               onPress={() => void setCompleted(memory, !task.completedAt)}
               loading={id in changing}
             />
           )}
           <Button
             variant="secondary"
-            label="Edit memory"
+            label={t.edit}
             onPress={() => router.push({ pathname: '/memory/[id]/edit', params: { id } })}
           />
           <DeleteButton memory={memory} />
@@ -54,12 +55,20 @@ function Details({ memory }: { memory: Memory }) {
       {task && <TaskNotice task={task} />}
       <View style={styles.card}>
         <Text variant="auxiliary" color="muted">
-          Saved on {formatExact(new Date(createdAt))}
+          {t.savedOn(dates.formatExact(new Date(createdAt)))}
         </Text>
         <Text variant="title" selectable>
           {text}
         </Text>
       </View>
+      {photos.map((photo, index) => (
+        <PhotoThumbnail
+          key={photo.id}
+          source={{ uri: photo.url }}
+          label={t.photo(index + 1, photos.length)}
+          style={styles.photo}
+        />
+      ))}
       {details.length > 0 && (
         <View style={styles.details}>
           {details.map((name) => (
@@ -68,7 +77,7 @@ function Details({ memory }: { memory: Memory }) {
         </View>
       )}
       <Text variant="small" color="muted">
-        Your words, exactly as you saved them.
+        {t.exact}
       </Text>
     </AppScreen>
   )
@@ -76,15 +85,16 @@ function Details({ memory }: { memory: Memory }) {
 
 function TaskNotice({ task }: { task: NonNullable<Memory['task']> }) {
   const now = useNow()
-  const when = (date: string) => `${formatLongDay(new Date(date))} · ${formatTime(new Date(date))}`
-  const due = task.dueAt ? when(task.dueAt) : 'No date'
+  const { memory: t, dates } = useTexts()
+  const when = (date: string) => `${dates.formatLongDay(new Date(date))} · ${dates.formatTime(new Date(date))}`
+  const due = task.dueAt ? when(task.dueAt) : t.noDate
   switch (taskStatus(task, now)) {
     case 'completed':
-      return <Notice tone="success" title="Done" message={task.completedAt ? when(task.completedAt) : ''} />
+      return <Notice tone="success" title={t.done} message={task.completedAt ? when(task.completedAt) : ''} />
     case 'overdue':
-      return <Notice tone="error" title="Overdue" message={due} />
+      return <Notice tone="error" title={t.overdue} message={due} />
     case 'pending':
-      return <Notice tone="info" icon="clock" title="Pending" message={due} />
+      return <Notice tone="info" icon="clock" title={t.pending} message={due} />
   }
 }
 
@@ -92,6 +102,7 @@ function DeleteButton({ memory: { id, text } }: { memory: Memory }) {
   const router = useRouter()
   const { memories, drafts } = useServices()
   const { show } = useSnackbar()
+  const { memory: t, errors } = useTexts()
   const client = useQueryClient()
   const [asking, setAsking] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -107,11 +118,11 @@ function DeleteButton({ memory: { id, text } }: { memory: Memory }) {
       })
       drafts.remove(id)
       setAsking(false)
-      show({ tone: 'success', message: 'Memory deleted.' }, { onNextScreen: true })
+      show({ tone: 'success', message: t.deleted }, { onNextScreen: true })
       router.dismissTo('/memories')
       await forgetMemory(client, id)
     } catch (error) {
-      if (error instanceof ApiError) setProblem(`We could not delete it. ${explain(error)}`)
+      if (error instanceof ApiError) setProblem(`${t.notDeleted} ${explain(error, errors)}`)
     } finally {
       setDeleting(false)
     }
@@ -119,13 +130,13 @@ function DeleteButton({ memory: { id, text } }: { memory: Memory }) {
 
   return (
     <>
-      <Button variant="dangerText" label="Delete memory" onPress={() => setAsking(true)} />
+      <Button variant="dangerText" label={t.delete} onPress={() => setAsking(true)} />
       <ConfirmationDialog
         visible={asking}
-        title="Delete this memory?"
-        message={`“${text.length > 120 ? `${text.slice(0, 120).trimEnd()}…` : text}” will be deleted for good.`}
-        warning={problem ?? 'You cannot undo this.'}
-        confirmLabel={deleting ? 'Deleting…' : 'Delete'}
+        title={t.confirmDelete}
+        message={t.deletedForGood(text.length > 120 ? `${text.slice(0, 120).trimEnd()}…` : text)}
+        warning={problem ?? t.noUndo}
+        confirmLabel={deleting ? t.deleting : t.confirm}
         confirming={deleting}
         onConfirm={() => void remove()}
         onCancel={() => {
@@ -148,4 +159,5 @@ const useStyles = makeStyles(({ colors, spacing, radii, elevation }) => ({
     ...elevation.subtle,
   },
   details: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[8] },
+  photo: { height: 260 },
 }))

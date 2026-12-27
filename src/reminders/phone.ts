@@ -19,9 +19,9 @@ Notifications.setNotificationHandler({
 export const phone: Phone = {
   permission: async () => permissionOf(await Notifications.getPermissionsAsync()),
 
-  async ask() {
+  async ask(channel) {
     // Android does not show the question until there is a channel.
-    await prepareChannel()
+    await prepareChannel(channel)
     return permissionOf(
       await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } }),
     )
@@ -33,16 +33,17 @@ export const phone: Phone = {
     const requests = await Notifications.getAllScheduledNotificationsAsync()
     return requests.map(({ identifier, content }) => ({
       ...keyOf(identifier, content.data),
+      title: content.title ?? '',
       text: content.body ?? '',
       at: Number(content.data?.at),
     }))
   },
 
-  async schedule({ id, owner, text, at }) {
-    await prepareChannel()
+  async schedule({ id, owner, title, text, at }, channel) {
+    await prepareChannel(channel)
     await Notifications.scheduleNotificationAsync({
       identifier: id,
-      content: { title: 'You wanted to remember', body: text, sound: true, data: { owner, at } },
+      content: { title, body: text, sound: true, data: { owner, at } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     })
   },
@@ -81,10 +82,10 @@ const keyOf = (id: string, data: Record<string, unknown> | null | undefined): Al
   owner: String(data?.owner ?? ''),
 })
 
-async function prepareChannel(): Promise<void> {
+async function prepareChannel(name: string): Promise<void> {
   if (Platform.OS !== 'android') return
   await Notifications.setNotificationChannelAsync(CHANNEL, {
-    name: 'Reminders',
+    name,
     importance: AndroidImportance.HIGH,
     // A locked phone hides the text if its owner chose to hide private things.
     lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,

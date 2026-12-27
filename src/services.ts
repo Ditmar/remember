@@ -1,10 +1,11 @@
-import { getLocales } from 'expo-localization'
+import { getCalendars, getLocales } from 'expo-localization'
 import type { ThemePreference } from '@/design-system'
 import { AccountApi } from './api/account'
 import { createHttp } from './api/http'
 import { MemoriesApi } from './api/memories'
 import { Flags } from './flags/flags'
 import { Language } from './language/language'
+import { photos } from './photos/photos'
 import { phone } from './reminders/phone'
 import { Reminders } from './reminders/reminders'
 import { Session } from './session/session'
@@ -24,8 +25,13 @@ export function createServices(baseUrl: string) {
   const http = createHttp({ baseUrl })
   const flags = new Flags(http, deviceStorage)
   const drafts = new Drafts(deviceStorage)
-  const reminders = new Reminders(phone, deviceStorage)
-  const language = new Language(deviceStorage, () => getLocales().map(({ languageTag }) => languageTag))
+  const language = new Language(
+    deviceStorage,
+    () => getLocales().map(({ languageTag }) => languageTag),
+    () => getCalendars()[0] ?? {},
+  )
+  const reminders = new Reminders(phone, deviceStorage, () => language.texts().reminders.alert)
+  language.subscribe(reminders.rewrite)
   const session = new Session({
     http,
     account: new AccountApi(http),
@@ -39,6 +45,7 @@ export function createServices(baseUrl: string) {
     reminders,
     language,
     voice: new Voice(recognizer, language),
+    photos,
     memories: new MemoriesApi(session.send, language.code),
     theme: {
       async get(): Promise<ThemePreference> {

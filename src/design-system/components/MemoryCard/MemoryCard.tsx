@@ -3,6 +3,7 @@ import { Icon } from '../../icons/Icon'
 import { useLines } from '../../internal/largeText'
 import { useCardStyles } from '../../internal/surfaces'
 import { Touchable } from '../../internal/Touchable'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { Text } from '../Text/Text'
 
@@ -18,11 +19,12 @@ export interface MemoryCardProps {
 export function MemoryCard({ text, savedAt, photo, onPress }: MemoryCardProps) {
   const card = useCardStyles()
   const styles = useStyles()
+  const words = useWords().memory
   const lines = useLines(3)
   return (
     <Touchable
       role="button"
-      aria-label={`${text}. ${savedAt}${photo ? '. With photo' : ''}`}
+      aria-label={`${text}. ${savedAt}${photo ? `. ${words.withPhoto}` : ''}`}
       onPress={onPress}
       style={[card.card, styles.row, photo !== undefined && styles.withPhoto]}
     >

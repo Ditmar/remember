@@ -13,18 +13,17 @@ import {
   Text,
   makeStyles,
 } from '@/design-system'
-import { formatDay, formatTime } from '@/domain/dates'
 import { explain } from '@/domain/errors'
 import { AppScreen } from '@/ui/AppScreen'
+import { useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useSearch } from '../memories/queries'
 import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
 
-const examples = ['Who did I lend my ladder to?', 'Where did I put my keys?', 'What was that restaurant called?']
-
 export function SearchScreen() {
+  const { search: t } = useTexts()
   const [text, setText] = useState('')
   const [question, setQuestion] = useState('')
 
@@ -43,7 +42,7 @@ export function SearchScreen() {
   }
 
   return (
-    <AppScreen tab="search" header={<AppHeader variant="title" title="Search memories" />}>
+    <AppScreen tab="search" header={<AppHeader variant="title" title={t.title} />}>
       <SearchField
         value={text}
         onChangeText={(next) => {
@@ -52,7 +51,7 @@ export function SearchScreen() {
           if (next === '') setQuestion('')
         }}
         onSubmit={() => ask(text)}
-        action={voice.available && (voice.active || text === '') && <VoiceButton voice={voice} label="Ask by speaking" />}
+        action={voice.available && (voice.active || text === '') && <VoiceButton voice={voice} label={t.speak} />}
       />
       <VoiceMessage voice={voice} />
       {question === '' ? (
@@ -66,16 +65,17 @@ export function SearchScreen() {
 
 function Examples({ onAsk }: { onAsk: (question: string) => void }) {
   const styles = useStyles()
+  const { search: t } = useTexts()
   return (
     <>
       <Text variant="small" color="muted">
-        You do not need the exact words. Try asking a question.
+        {t.hint}
       </Text>
       <View style={styles.group}>
         <Text variant="section" heading={2}>
-          For example
+          {t.forExample}
         </Text>
-        {examples.map((example) => (
+        {t.examples.map((example) => (
           <SettingRow key={example} icon="search" title={example} onPress={() => onAsk(example)} />
         ))}
       </View>
@@ -87,13 +87,14 @@ function Results({ question, onCancel }: { question: string; onCancel: () => voi
   const styles = useStyles()
   const router = useRouter()
   const now = useNow()
+  const { search: t, errors, dates } = useTexts()
   const { data, error, isFetching, refetch } = useSearch(question)
 
   if (error && !data) {
     return (
       <ErrorState
-        title="We could not search"
-        message={`${explain(error)} Your question is still here.`}
+        title={t.failed}
+        message={`${explain(error, errors)} ${t.questionKept}`}
         onRetry={() => void refetch()}
         retrying={isFetching}
       />
@@ -102,8 +103,8 @@ function Results({ question, onCancel }: { question: string; onCancel: () => voi
   if (!data) {
     return (
       <>
-        <Notice tone="loading" title="Searching your memories…" message="One moment. Your question is still here." />
-        <Button variant="text" label="Cancel search" onPress={onCancel} />
+        <Notice tone="loading" title={t.searching} message={t.oneMoment} />
+        <Button variant="text" label={t.cancel} onPress={onCancel} />
       </>
     )
   }
@@ -111,37 +112,34 @@ function Results({ question, onCancel }: { question: string; onCancel: () => voi
   return (
     <>
       {mode === 'keywords' && (
-        <Notice
-          tone="warning"
-          title="Limited search"
-          message="Searching by meaning is not available right now. We looked for your words in all your memories."
-        />
+        <Notice tone="warning" title={t.limited.title} message={t.limited.message} />
       )}
       {results.length === 0 ? (
         <EmptyState
           icon="search"
-          title="No matches found"
-          message="Try other words, or save it now to find it later."
-          action={{ label: 'Save a memory', onPress: () => router.push('/memory/new') }}
+          title={t.nothing.title}
+          message={t.nothing.message}
+          action={{ label: t.save, onPress: () => router.push('/memory/new') }}
         />
       ) : (
         <View style={styles.group}>
           <Text variant="label" color="muted" role="status" aria-live="polite">
-            {results.length === 1 ? '1 related memory' : `${results.length} related memories`}
+            {t.related(results.length)}
           </Text>
-          {results.map(({ memory: { id, text, createdAt }, highlights }, index) => (
+          {results.map(({ memory: { id, text, photos, createdAt }, highlights }, index) => (
             <SearchResultCard
               key={id}
               bestMatch={index === 0}
               text={text}
               highlights={highlights}
-              savedOn={formatDay(new Date(createdAt), now)}
-              savedTime={formatTime(new Date(createdAt))}
+              savedOn={dates.formatDay(new Date(createdAt), now)}
+              savedTime={dates.formatTime(new Date(createdAt))}
+              {...(photos[0] && { photo: { uri: photos[0].url } })}
               onPress={() => router.push({ pathname: '/memory/[id]', params: { id } })}
             />
           ))}
           <Text variant="small" color="muted">
-            Your words, exactly as you saved them.
+            {t.exact}
           </Text>
         </View>
       )}

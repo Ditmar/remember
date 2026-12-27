@@ -1,4 +1,5 @@
 import { View } from 'react-native'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { IconButton } from '../IconButton/IconButton'
 import { Text } from '../Text/Text'
@@ -10,15 +11,16 @@ export type AppHeaderProps =
 
 export function AppHeader(props: AppHeaderProps) {
   const styles = useStyles()
+  const words = useWords()
   return (
     <View style={styles.row}>
-      {props.variant === 'back' && <IconButton icon="back" label="Back" onPress={props.onBack} />}
+      {props.variant === 'back' && <IconButton icon="back" label={words.back} onPress={props.onBack} />}
       {props.variant === 'home' ? (
         <>
           <Text variant="bodyStrong" color="primary" heading={1} style={styles.title}>
             RECUERDA
           </Text>
-          <IconButton icon="settings" variant="surface" label="Settings" onPress={props.onOpenSettings} />
+          <IconButton icon="settings" variant="surface" label={words.settings} onPress={props.onOpenSettings} />
         </>
       ) : (
         <Text variant="screenTitle" heading={1} style={styles.title}>

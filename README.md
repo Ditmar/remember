@@ -42,11 +42,10 @@ EXPO_PUBLIC_API_URL=https://api.example.com npx expo export
 
 ## What it does
 
-Sign in with a code sent by email; save, edit and delete memories, with a person, a place and an item if you want; mark them as pending, with or without a date; get a reminder on the phone when the time comes; search by asking; say it instead of writing it; choose the theme; sign out or delete the account.
+Sign in with a code sent by email; save, edit and delete memories, with a person, a place, an item and up to 4 photos if you want; mark them as pending, with or without a date; get a reminder on the phone when the time comes; search by asking; say it instead of writing it; choose the theme; sign out or delete the account.
 
 Not built yet:
 
-- **Photos:** the API does not store them.
 - **Exporting your memories**, and **using the app without a connection**. Without one, what you write is kept as a draft and you save it later.
 - The app icon, the splash image and the identifiers to publish it.
 
@@ -62,8 +61,9 @@ src/
   session/          Who is signed in, and the tokens.
   reminders/        The notifications of the phone. Only phone.ts knows the library.
   flags/            Which features are on. The API decides.
-  language/         The language people write and speak in.
+  language/         The language people use, and everything the app says in English and in Spanish.
   voice/            Turns the voice into text. Only recognizer.ts knows the library.
+  photos/           Takes, chooses and prepares the photos. Only photos.ts and read.ts know the libraries.
   storage/          What is kept on the device, behind one small interface.
   services.ts       Puts the pieces together. To change the storage or the API, start here.
   config.ts         The address of the API.
@@ -79,6 +79,7 @@ Good to know before changing something:
 - **Drafts are written to the device with every change.** They belong to one account: they survive an expired session, and are removed on signing out.
 - **When a session ends, everything on its way is cancelled** and what was loaded is forgotten, so the next account never sees it.
 - **Days are counted in the time zone of the device**, on the calendar, because some have 23 or 25 hours.
+- **The app speaks the language of the phone**: Spanish on a phone in Spanish, English on any other one, unless another is chosen in Settings. Dates, the 12 or 24-hour clock and the first day of the week follow the phone. The words are in `src/language/words/`: `en.ts` gives the shape and `es.ts` must have every one of them, or the app does not compile. The components of the design system receive theirs through `LocaleProvider`. The questions of iOS for the microphone are in `languages/es.json`.
 - **Each memory is saved with its language** (`es`, `en`…): the one of the phone, or the one chosen in Settings (`src/language/`). The API reads each memory in it when searching by words, so "llave" finds "llaves". Changing the text sends the language again; changing only a detail or the date does not.
 
 ### Where the tokens are kept
@@ -121,6 +122,17 @@ The phone turns the voice into text (`expo-speech-recognition`) and the text goe
 - **Language:** the same one the memories are written in. If the phone does not have the variant of the country, it uses the closest one of the same language.
 - **The microphone stops** when the person stops speaking, writes, saves, changes screen or leaves the app.
 - **Without it** (Expo Go, the web, or a phone with no such service) the button does not appear.
+
+### Photos
+
+Up to 4 per memory, taken with the camera or chosen from the gallery. They only appear when the API has somewhere to keep them: the `photos` flag.
+
+- **Smaller before sending:** at most 1600 pixels on the longest side, as a JPEG. That also leaves out where the photo was taken.
+- **They are sent when the memory is saved**, one at a time, each with an id made in the app: if the connection fails, saving again does not send any of them twice. Removing one in the form only removes it on saving.
+- **The draft keeps them** while they are not saved. If the phone cleared one in the meantime, the memory is saved without it, and the app says so.
+- Choosing from the gallery needs no permission. The camera asks for it the first time.
+
+They need native code: make the development app, or the APK, again.
 
 ## Design system
 

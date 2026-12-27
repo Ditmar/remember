@@ -8,12 +8,17 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F6F5FB",
     "ios": {
-      "bundleIdentifier": "com.recuerda.app"
+      "bundleIdentifier": "com.recuerda.app",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Recuerda turns what you say into text, so that you do not have to write it.",
+        "NSMicrophoneUsageDescription": "Recuerda listens only while you use the microphone, to write what you say."
+      }
     },
     "android": {
       "package": "com.recuerda.app",
       "permissions": [
-        "android.permission.SCHEDULE_EXACT_ALARM"
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -47,11 +52,38 @@
           "speechRecognitionPermission": "Recuerda turns what you say into text, so that you do not have to write it."
         }
       ],
-      "expo-localization"
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Recuerda adds the photos you choose to your memories.",
+          "cameraPermission": "Recuerda uses the camera only to take the photos you add to your memories.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["en", "es"]
+        }
+      ]
     ],
+    "locales": {
+      "es": "./languages/es.json"
+    },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "34bd454b-cfe6-4733-9350-f2ffae450d12"
+      }
+    },
+    "owner": "ditmarcastro"
   }
 }

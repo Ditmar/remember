@@ -7,14 +7,17 @@ import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
-import { useEffect, useState } from 'react'
-import { AppState } from 'react-native'
+import { getLocales } from 'expo-localization'
+import { type ReactNode, useEffect, useState } from 'react'
+import { AppState, Platform } from 'react-native'
 import { apiUrl } from '@/config'
-import { Notice, Screen, ThemeProvider, type ThemePreference, useTheme } from '@/design-system'
+import { LocaleProvider, Notice, Screen, ThemeProvider, type ThemePreference, useTheme } from '@/design-system'
 import { ReminderSync } from '@/features/reminders/ReminderSync'
+import { appLanguageOf, languageOf } from '@/language/language'
+import { wordsIn } from '@/language/texts'
 import { createServices, type Services } from '@/services'
 import { createQueryClient, followAppFocus } from '@/ui/queries'
-import { ServicesProvider, useSessionState } from '@/ui/ServicesProvider'
+import { ServicesProvider, useSessionState, useTexts } from '@/ui/ServicesProvider'
 import { SnackbarProvider } from '@/ui/SnackbarProvider'
 
 SplashScreen.preventAutoHideAsync()
@@ -50,10 +53,12 @@ export default function RootLayout() {
 
   if (!ready) return null
   if ('problem' in start) {
+    const phone = appLanguageOf(languageOf(getLocales()[0]?.languageTag ?? 'en'))
     return (
       <ThemeProvider>
         <Screen>
-          <Notice tone="error" title="This app is not set up" message={start.problem} />
+          {/* For whoever builds the app, so the message stays in English. */}
+          <Notice tone="error" title={wordsIn(phone).notSetUp} message={start.problem} />
         </Screen>
       </ThemeProvider>
     )
@@ -63,9 +68,11 @@ export default function RootLayout() {
     <ServicesProvider services={services}>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider initialPreference={theme ?? 'system'} onPreferenceChange={services.theme.set}>
-          <SnackbarProvider>
-            <Navigation />
-          </SnackbarProvider>
+          <Localized>
+            <SnackbarProvider>
+              <Navigation />
+            </SnackbarProvider>
+          </Localized>
         </ThemeProvider>
       </QueryClientProvider>
     </ServicesProvider>
@@ -86,6 +93,15 @@ function prepare(): Start {
   } catch (error) {
     return { problem: error instanceof Error ? error.message : String(error) }
   }
+}
+
+/** The components speak the language of the app, and the browser knows which one it is. */
+function Localized({ children }: { children: ReactNode }) {
+  const { language, locale } = useTexts()
+  useEffect(() => {
+    if (Platform.OS === 'web') document.documentElement.lang = language
+  }, [language])
+  return <LocaleProvider value={locale}>{children}</LocaleProvider>
 }
 
 function Navigation() {

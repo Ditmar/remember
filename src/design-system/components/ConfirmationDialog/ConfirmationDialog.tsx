@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 import { Dialog } from '../../internal/Dialog'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { Button } from '../Button/Button'
 import { Text } from '../Text/Text'
@@ -26,12 +27,13 @@ export function ConfirmationDialog({
   message,
   warning,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel,
   confirming = false,
   onConfirm,
   onCancel,
 }: ConfirmationDialogProps) {
   const styles = useStyles()
+  const words = useWords()
   // Once the action is under way it is too late to go back.
   const cancel = () => {
     if (!confirming) onCancel()
@@ -57,7 +59,7 @@ export function ConfirmationDialog({
       }
     >
       <View style={styles.actions}>
-        <Button variant="secondary" label={cancelLabel} onPress={cancel} disabled={confirming} />
+        <Button variant="secondary" label={cancelLabel ?? words.cancel} onPress={cancel} disabled={confirming} />
         <Button variant="danger" label={confirmLabel} onPress={onConfirm} loading={confirming} />
       </View>
     </Dialog>

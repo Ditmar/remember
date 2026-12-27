@@ -3,18 +3,19 @@ import * as Crypto from 'expo-crypto'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Keyboard, Platform, type TextInputInstance, type ViewInstance } from 'react-native'
 import { AppHeader, Button, Notice, SettingRow, Text, TextArea } from '@/design-system'
-import { formatSaved } from '@/domain/dates'
 import { checkDraft, type Draft, type DraftErrors, draftOf } from '@/domain/draft'
 import { ApiError, explain, hasCode } from '@/domain/errors'
 import { type Memory, taskStatus } from '@/domain/memory'
+import type { Texts } from '@/language/texts'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices } from '@/ui/ServicesProvider'
+import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
 import { DetailFields } from './DetailFields'
 import { DueFields } from './DueFields'
+import { PhotoFields } from './PhotoFields'
 import { rememberChange } from './queries'
 import { onTopOf, saveDraft } from './saveDraft'
 import type { useDraft } from './useDraft'
@@ -27,13 +28,15 @@ interface MemoryFormProps {
   children?: ReactNode
   autoFocus?: boolean
   onBack: () => void
-  onSaved: (memory: Memory) => void
+  /** `lost`: new photos that could not be sent, because they were no longer on the device. */
+  onSaved: (memory: Memory, lost: number) => void
 }
 
 type Problem = { kind: 'failed'; message: string } | { kind: 'conflict'; latest: Memory } | { kind: 'deleted' }
 
 export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, onBack, onSaved }: MemoryFormProps) {
-  const { memories, reminders } = useServices()
+  const { memories, reminders, photos } = useServices()
+  const { form: t, errors: errorWords, dates } = useTexts()
   const client = useQueryClient()
   const now = useNow()
   const { draft, update, replace } = form
@@ -75,25 +78,27 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
     if (saving) return
     voice.cancel()
     setProblem(null)
-    const found = checkDraft(current, new Date())
+    const found = checkDraft(current, new Date(), t.check)
     if (Object.keys(found).length > 0) return reject(found)
     reject({})
     setSaving(true)
     try {
-      const result = await saveDraft(memories, current)
+      const result = await saveDraft(memories, current, photos.read)
       if ('conflict' in result) return setProblem({ kind: 'conflict', latest: result.conflict })
       form.forget()
       await rememberChange(client, result.saved)
-      if (onScreen.current) onSaved(result.saved)
+      if (onScreen.current) onSaved(result.saved, result.lost)
       // The best moment to ask: it is clear what it is for.
       if (isToCome(result.saved)) void reminders.ask()
     } catch (error) {
       // If the session ended, the draft waits until the person signs in again.
       if (!(error instanceof ApiError) || hasCode(error, 'unauthenticated')) return
       if (hasCode(error, 'not_found')) return setProblem({ kind: 'deleted' })
-      const fields = errorsOf(error)
+      const photoProblem = photoMessage(error, t.photos)
+      if (photoProblem) return setProblem({ kind: 'failed', message: photoProblem })
+      const fields = errorsOf(error, errorWords.rejected)
       if (fields) reject(fields)
-      else setProblem({ kind: 'failed', message: explain(error) })
+      else setProblem({ kind: 'failed', message: explain(error, errorWords) })
     } finally {
       setSaving(false)
     }
@@ -123,33 +128,32 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
       footer={
         <>
           {problem?.kind === 'failed' && (
-            <Notice tone="error" title="We could not save it" message={`Your text is still here. ${problem.message}`} />
+            <Notice tone="error" title={t.notSaved} message={`${t.stillHere} ${problem.message}`} />
           )}
           {problem?.kind === 'conflict' && (
             <>
               <Notice
                 tone="warning"
-                title="It changed on another device"
-                message={`Your text is still here. The latest version, from ${formatSaved(new Date(problem.latest.updatedAt), now)}, says: “${shorten(problem.latest.text)}”`}
+                title={t.conflict.title}
+                message={t.conflict.message(
+                  dates.formatSaved(new Date(problem.latest.updatedAt), now),
+                  shorten(problem.latest.text),
+                )}
               />
-              <Button ref={action} label="Save mine" onPress={() => saveMine(problem.latest)} />
-              <Button variant="secondary" label="Use the latest version" onPress={() => takeLatest(problem.latest)} />
+              <Button ref={action} label={t.conflict.mine} onPress={() => saveMine(problem.latest)} />
+              <Button variant="secondary" label={t.conflict.latest} onPress={() => takeLatest(problem.latest)} />
             </>
           )}
           {problem?.kind === 'deleted' && (
             <>
-              <Notice
-                tone="warning"
-                title="It was deleted on another device"
-                message="Your text is still here. You can save it as a new memory."
-              />
-              <Button ref={action} label="Save as a new memory" onPress={saveAsNew} />
+              <Notice tone="warning" title={t.gone.title} message={t.gone.message} />
+              <Button ref={action} label={t.gone.action} onPress={saveAsNew} />
             </>
           )}
           {(!problem || problem.kind === 'failed') && (
             <Button
               ref={action}
-              label={saving ? 'Saving…' : saveLabel}
+              label={saving ? t.saving : saveLabel}
               onPress={() => void save(draft)}
               loading={saving}
             />
@@ -160,9 +164,9 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
       {children}
       <TextArea
         ref={text}
-        label="Your memory · required"
-        placeholder="What do you want to remember?"
-        helper="For example: “I lent my ladder to Carlos” or “I put the keys in the drawer”."
+        label={t.text}
+        placeholder={t.placeholder}
+        helper={t.helper}
         value={draft.text}
         onChangeText={(value) => {
           // Writing takes over from speaking.
@@ -172,7 +176,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         {...(errors.text !== undefined && { error: errors.text })}
         disabled={saving}
         autoFocus={autoFocus}
-        action={voice.available && <VoiceButton voice={voice} label="Say it instead of writing" disabled={saving} />}
+        action={voice.available && <VoiceButton voice={voice} label={t.speak} disabled={saving} />}
       />
       <VoiceMessage voice={voice} />
       <DetailFields
@@ -182,9 +186,10 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         disabled={saving}
         refs={{ person, place, item }}
       />
+      <PhotoFields photos={draft.photos} onChange={(photos) => change({ photos })} disabled={saving} />
       <SettingRow
-        title="Mark as pending"
-        helper="Turn it on for something you have to do. You can add a date."
+        title={t.pending}
+        helper={t.pendingHelper}
         value={draft.pending}
         onValueChange={(pending) => {
           // Makes room for the date, which appears below.
@@ -215,10 +220,20 @@ export function FormTitle({ children }: { children: string }) {
 }
 
 /** Puts each error of the API next to its field. */
-function errorsOf({ fields }: ApiError): DraftErrors | null {
+function errorsOf({ fields }: ApiError, say: (message: string) => string): DraftErrors | null {
   const { text, person, place, item, 'task.dueAt': dueAt } = fields
-  const known = Object.entries({ text, person, place, item, dueAt }).filter(([, message]) => message !== undefined)
+  const known = Object.entries({ text, person, place, item, dueAt }).flatMap(([name, message]) =>
+    message === undefined ? [] : [[name, say(message)]],
+  )
   return known.length > 0 ? Object.fromEntries(known) : null
+}
+
+/** The API explains these in English, and only the app knows what to do. */
+function photoMessage(error: ApiError, words: Texts['form']['photos']): string | null {
+  if (hasCode(error, 'too_many_photos')) return words.tooMany
+  if (hasCode(error, 'feature_off')) return words.off
+  if (hasCode(error, 'too_large', 'invalid_photo')) return words.failed.message
+  return null
 }
 
 const isToCome = ({ task }: Memory) =>

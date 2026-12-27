@@ -3,6 +3,7 @@ import { Icon } from '../../icons/Icon'
 import { useLines } from '../../internal/largeText'
 import { useCardStyles } from '../../internal/surfaces'
 import { Touchable } from '../../internal/Touchable'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { Text } from '../Text/Text'
 import { type HighlightRange, splitHighlights } from './highlights'
@@ -32,17 +33,18 @@ export function SearchResultCard({
 }: SearchResultCardProps) {
   const card = useCardStyles()
   const styles = useStyles()
+  const words = useWords().result
   const lines = useLines(bestMatch ? 6 : 3)
   return (
     <Touchable
       role="button"
-      aria-label={`${bestMatch ? 'Best match. ' : ''}${text}. Saved on ${savedOn}, ${savedTime}`}
+      aria-label={`${bestMatch ? `${words.best}. ` : ''}${text}. ${words.savedOn(savedOn)}, ${savedTime}`}
       onPress={onPress}
       style={[card.card, styles.card, bestMatch && styles.best]}
     >
       {bestMatch && (
         <View style={styles.badge}>
-          <Text variant="auxiliaryStrong">Best match</Text>
+          <Text variant="auxiliaryStrong">{words.best}</Text>
         </View>
       )}
       <Text variant={bestMatch ? 'title' : 'bodyMedium'} numberOfLines={lines}>
@@ -60,7 +62,7 @@ export function SearchResultCard({
       <View style={styles.saved}>
         {photo && <Image source={photo} style={bestMatch ? styles.bestPhoto : styles.photo} accessible={false} alt="" />}
         <View style={styles.when}>
-          <Text variant="label">Saved on {savedOn}</Text>
+          <Text variant="label">{words.savedOn(savedOn)}</Text>
           <Text variant="auxiliary" color="muted">
             {savedTime}
           </Text>

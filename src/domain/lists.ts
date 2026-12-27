@@ -1,4 +1,4 @@
-import { formatDayTitle, isSameDay } from './dates'
+import { isSameDay } from './dates'
 import { type Memory, taskStatus } from './memory'
 
 export interface Group {
@@ -8,13 +8,17 @@ export interface Group {
 }
 
 /** One group per day. The memories come newest first. */
-export function groupByDay(memories: readonly Memory[], now: Date): Group[] {
+export function groupByDay(
+  memories: readonly Memory[],
+  now: Date,
+  titleOf: (day: Date, now: Date) => string,
+): Group[] {
   const groups: Group[] = []
   let current: Date | undefined
   for (const memory of memories) {
     const saved = new Date(memory.createdAt)
     if (!current || !isSameDay(current, saved)) {
-      groups.push({ key: memory.id, title: formatDayTitle(saved, now), data: [] })
+      groups.push({ key: memory.id, title: titleOf(saved, now), data: [] })
       current = saved
     }
     groups.at(-1)?.data.push(memory)
@@ -30,16 +34,11 @@ export function dueGroup({ task }: Memory, now: Date): DueGroup {
   return isSameDay(new Date(task.dueAt), now) ? 'today' : 'upcoming'
 }
 
-const dueGroups: [DueGroup, string][] = [
-  ['overdue', 'Overdue'],
-  ['today', 'Today'],
-  ['upcoming', 'Upcoming'],
-  ['undated', 'No date'],
-]
+const dueGroups: DueGroup[] = ['overdue', 'today', 'upcoming', 'undated']
 
 /** Only the groups that have something. Each one keeps the order it came in. */
-export function groupByDue(memories: readonly Memory[], now: Date): Group[] {
+export function groupByDue(memories: readonly Memory[], now: Date, titles: Record<DueGroup, string>): Group[] {
   return dueGroups
-    .map(([key, title]) => ({ key, title, data: memories.filter((memory) => dueGroup(memory, now) === key) }))
+    .map((key) => ({ key, title: titles[key], data: memories.filter((memory) => dueGroup(memory, now) === key) }))
     .filter((group) => group.data.length > 0)
 }

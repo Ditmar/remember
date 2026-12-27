@@ -1,6 +1,10 @@
-import { addDays, atTime, formatDayTitle, formatDue, formatSaved, isSameDay, withDay } from '@/domain/dates'
+import { addDays, atTime, datesIn, isSameDay, withDay } from '@/domain/dates'
 import { dueGroup, groupByDay, groupByDue } from '@/domain/lists'
 import type { Memory } from '@/domain/memory'
+import { en } from '@/language/words/en'
+import { es } from '@/language/words/es'
+
+const { formatDayTitle, formatDue, formatSaved } = datesIn({ locale: 'en-US', hour12: true }, en.days)
 
 /*
  * `npm run test:zones` runs this file in several time zones. Nothing here
@@ -11,6 +15,7 @@ const everyDay = Array.from({ length: 731 }, (_, index) => new Date(2026, 0, 1 +
 
 const memory = (changes: Partial<Memory>): Memory => ({
   id: String(Math.random()),
+  photos: [],
   text: 'Return the book',
   person: null,
   place: null,
@@ -55,7 +60,11 @@ describe(`in ${zone}`, () => {
   it('groups by the day on the device, not by the day in UTC', () => {
     const now = new Date(2026, 10, 9, 12)
     const at = (...time: [number, number, number, number, number]) => memory({ createdAt: new Date(...time).toISOString() })
-    const groups = groupByDay([at(2026, 10, 9, 0, 1), at(2026, 10, 8, 23, 59), at(2026, 10, 8, 0, 0), at(2025, 10, 8, 9, 0)], now)
+    const groups = groupByDay(
+      [at(2026, 10, 9, 0, 1), at(2026, 10, 8, 23, 59), at(2026, 10, 8, 0, 0), at(2025, 10, 8, 9, 0)],
+      now,
+      formatDayTitle,
+    )
     expect(groups.map(({ title, data }) => [title, data.length])).toEqual([
       ['Today · Monday, Nov 9', 1],
       ['Yesterday · Sunday, Nov 8', 2],
@@ -72,7 +81,7 @@ describe(`in ${zone}`, () => {
 
     const now = new Date(2026, 10, 9, 9)
     const list = [due(null), due(new Date(2026, 10, 12, 9)), book, due(new Date(2026, 10, 1, 9))]
-    expect(groupByDue(list, now).map((group) => group.title)).toEqual(['Overdue', 'Today', 'Upcoming', 'No date'])
+    expect(groupByDue(list, now, en.memories.groups).map((group) => group.title)).toEqual(['Overdue', 'Today', 'Upcoming', 'No date'])
   })
 })
 
@@ -82,6 +91,17 @@ it('writes dates for people', () => {
   expect(formatSaved(new Date(2025, 10, 8, 0, 5), now)).toBe('Nov 8, 2025 · 12:05 AM')
   expect(formatDue(new Date(2026, 10, 12, 14, 30), now)).toBe('Thu, Nov 12 · 2:30 PM')
   expect(formatDue(new Date(2027, 0, 5, 9, 0), now)).toBe('Tue, Jan 5, 2027 · 9:00 AM')
+})
+
+it('writes dates in Spanish, with the clock of the phone', () => {
+  const now = new Date(2026, 10, 9, 9, 41)
+  const spanish = datesIn({ locale: 'es-BO', hour12: false }, es.days)
+  expect(spanish.formatSaved(new Date(2026, 10, 8, 18, 20), now)).toBe('8 nov · 18:20')
+  expect(spanish.formatDue(new Date(2026, 10, 12, 14, 30), now)).toBe('Jue, 12 nov · 14:30')
+  expect(spanish.formatDue(new Date(2026, 10, 10, 9, 0), now)).toBe('Mañana · 09:00')
+  expect(spanish.formatDayTitle(new Date(2026, 10, 8, 8), now)).toBe('Ayer · domingo, 8 nov')
+  expect(spanish.formatLongDay(new Date(2026, 10, 12))).toBe('Jueves, 12 de nov de 2026')
+  expect(datesIn({ locale: 'es-BO', hour12: true }, es.days).formatTime(new Date(2026, 10, 8, 18, 20))).toBe('6:20 p. m.')
 })
 
 it('suggests a time that has not passed', () => {

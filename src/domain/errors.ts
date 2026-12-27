@@ -26,12 +26,22 @@ export function hasCode(error: unknown, ...codes: string[]): error is ApiError {
   return error instanceof ApiError && codes.includes(error.code)
 }
 
+export interface ErrorWords {
+  other: string
+  offline: string
+  timeout: string
+  tooMany: string
+  server: string
+  /** What the API said about what was sent. It writes in English. */
+  rejected: (message: string) => string
+}
+
 /** What to tell people, and what they can do about it. */
-export function explain(error: unknown): string {
-  if (!(error instanceof ApiError)) return 'Something went wrong. Try again.'
-  if (error.code === 'offline') return 'Check your connection and try again.'
-  if (error.code === 'timeout') return 'It is taking too long. Check your connection and try again.'
-  if (error.code === 'too_many_requests') return 'Too many tries. Wait a moment and try again.'
-  if (error.code === 'unexpected' || error.status >= 500) return 'Something went wrong on our side. Try again in a moment.'
-  return Object.values(error.fields)[0] ?? error.message
+export function explain(error: unknown, words: ErrorWords): string {
+  if (!(error instanceof ApiError)) return words.other
+  if (error.code === 'offline') return words.offline
+  if (error.code === 'timeout') return words.timeout
+  if (error.code === 'too_many_requests') return words.tooMany
+  if (error.code === 'unexpected' || error.status >= 500) return words.server
+  return words.rejected(Object.values(error.fields)[0] ?? error.message)
 }

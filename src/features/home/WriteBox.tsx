@@ -1,11 +1,13 @@
 import { Pressable, View } from 'react-native'
 import { Icon, makeStyles, Text } from '@/design-system'
+import { useTexts } from '@/ui/ServicesProvider'
 
 /** Looks like a place to write, and opens the screen where people do. */
 export function WriteBox({ draft, onPress }: { draft: string | undefined; onPress: () => void }) {
   const styles = useStyles()
-  const title = draft ? 'Continue your draft' : 'What do you want to remember?'
-  const text = draft || 'Write it in your own words.'
+  const { home: t } = useTexts()
+  const title = draft ? t.draft : t.write
+  const text = draft || t.writeHint
   return (
     <Pressable
       role="button"

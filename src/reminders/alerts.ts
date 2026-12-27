@@ -5,6 +5,8 @@ export interface Alert {
   id: string
   /** The account it belongs to. */
   owner: string
+  /** In the language of the app. */
+  title: string
   text: string
   /** In milliseconds. */
   at: number
@@ -17,13 +19,16 @@ export type Permission = 'granted' | 'undecided' | 'blocked' | 'unsupported'
 /** What the app needs from the notifications of a phone. */
 export interface Phone {
   permission(): Promise<Permission>
-  /** Shows the question of the system. It can only be asked once or twice: later answers `blocked` at once. */
-  ask(): Promise<Permission>
+  /**
+   * Shows the question of the system. It can only be asked once or twice: later answers `blocked` at once.
+   * `channel` is the name that Android shows for these notifications.
+   */
+  ask(channel: string): Promise<Permission>
   openSettings(): Promise<void>
   /** Those that have not arrived yet. */
   scheduled(): Promise<Alert[]>
   /** Replaces the one that memory had. */
-  schedule(alert: Alert): Promise<void>
+  schedule(alert: Alert, channel: string): Promise<void>
   cancel(id: string): Promise<void>
   /** Those that arrived and are still on the phone's list. */
   arrived(): Promise<AlertKey[]>
@@ -37,11 +42,19 @@ export const MAX_ALERTS = 60
 
 const MAX_TEXT = 200
 
+/** What a notification says, apart from the memory. */
+export interface AlertWords {
+  title: string
+  channel: string
+}
+
 /** The alerts for what is pending: only the dates to come, the soonest first. */
-export function alertsFor(owner: string, memories: readonly Memory[], now: Date): Alert[] {
+export function alertsFor(owner: string, memories: readonly Memory[], now: Date, title: string): Alert[] {
   return memories
     .flatMap(({ id, text, task }) =>
-      task?.dueAt && taskStatus(task, now) === 'pending' ? [{ id, owner, text: shorten(text), at: Date.parse(task.dueAt) }] : [],
+      task?.dueAt && taskStatus(task, now) === 'pending'
+        ? [{ id, owner, title, text: shorten(text), at: Date.parse(task.dueAt) }]
+        : [],
     )
     .sort((a, b) => a.at - b.at)
     .slice(0, MAX_ALERTS)

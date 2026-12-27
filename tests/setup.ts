@@ -19,3 +19,9 @@ jest.mock('expo-notifications', () => jest.requireActual<typeof import('./fakePh
 Object.assign(globalThis.expo.modules, {
   ExpoSpeechRecognition: jest.requireActual<typeof import('./fakeSpeech')>('./fakeSpeech').speech.module,
 })
+
+jest.mock('expo-localization', () => jest.requireActual<typeof import('./fakeLocale')>('./fakeLocale').locale.module)
+
+jest.mock('expo-image-picker', () => jest.requireActual<typeof import('./fakePhotos')>('./fakePhotos').photoLibrary.picker)
+jest.mock('expo-image-manipulator', () => jest.requireActual<typeof import('./fakePhotos')>('./fakePhotos').photoLibrary.manipulator)
+jest.mock('expo-file-system', () => jest.requireActual<typeof import('./fakePhotos')>('./fakePhotos').photoLibrary.files)

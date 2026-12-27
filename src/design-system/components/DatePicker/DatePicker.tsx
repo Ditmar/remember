@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Platform, View, type ViewInstance } from 'react-native'
 import { Dialog } from '../../internal/Dialog'
 import { Touchable } from '../../internal/Touchable'
+import { useLocale } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { Button } from '../Button/Button'
 import { IconButton } from '../IconButton/IconButton'
@@ -19,9 +20,8 @@ export interface DatePickerProps {
   onCancel: () => void
 }
 
-const monthName = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' })
-const fullDate = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+/** "noviembre de 2026" is a title: "Noviembre de 2026". */
+const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
 const arrows: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
 export function DatePicker(props: DatePickerProps) {
@@ -29,8 +29,16 @@ export function DatePicker(props: DatePickerProps) {
   return props.visible ? <OpenDatePicker {...props} /> : null
 }
 
-function OpenDatePicker({ visible, title = 'Choose a date', value, min, onConfirm, onCancel }: DatePickerProps) {
+function OpenDatePicker({ visible, title, value, min, onConfirm, onCancel }: DatePickerProps) {
   const styles = useStyles()
+  const { locale, firstWeekday, words } = useLocale()
+  const { monthName, fullDate } = useMemo(() => {
+    const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' })
+    const day = new Intl.DateTimeFormat(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+    return { monthName: (date: Date) => capitalized(month.format(date)), fullDate: (date: Date) => capitalized(day.format(date)) }
+  }, [locale])
+  const weekdays = [...words.date.weekdays.slice(firstWeekday), ...words.date.weekdays.slice(0, firstWeekday)]
+  title ??= words.date.title
   const first = startOfDay(min)
   const [selected, setSelected] = useState(() => (value && value >= first ? startOfDay(value) : null))
   const [month, setMonth] = useState(() => startOfMonth(selected ?? first))
@@ -44,7 +52,7 @@ function OpenDatePicker({ visible, title = 'Choose a date', value, min, onConfir
 
   function show(next: Date) {
     setMonth(next)
-    if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(monthName.format(next))
+    if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(monthName(next))
   }
 
   // With a keyboard, the arrows move through the days, as in any calendar.
@@ -75,14 +83,14 @@ function OpenDatePicker({ visible, title = 'Choose a date', value, min, onConfir
       <View style={styles.month}>
         <IconButton
           icon="back"
-          label="Previous month"
+          label={words.date.previous}
           onPress={() => show(addMonths(month, -1))}
           disabled={month <= startOfMonth(first)}
         />
         <Text variant="bodyStrong" aria-live="polite" style={styles.monthName}>
-          {monthName.format(month)}
+          {monthName(month)}
         </Text>
-        <IconButton icon="chevron" label="Next month" onPress={() => show(addMonths(month, 1))} />
+        <IconButton icon="chevron" label={words.date.next} onPress={() => show(addMonths(month, 1))} />
       </View>
       <View>
         <View style={styles.week} aria-hidden importantForAccessibility="no-hide-descendants">
@@ -94,8 +102,8 @@ function OpenDatePicker({ visible, title = 'Choose a date', value, min, onConfir
             </View>
           ))}
         </View>
-        <View role="radiogroup" aria-label={monthName.format(month)} {...withKeys}>
-          {weeksOf(month).map((week, index) => (
+        <View role="radiogroup" aria-label={monthName(month)} {...withKeys}>
+          {weeksOf(month, firstWeekday).map((week, index) => (
             <View key={index} style={styles.week}>
               {week.map((day, column) => {
                 if (!day) return <View key={column} style={styles.cell} />
@@ -106,7 +114,7 @@ function OpenDatePicker({ visible, title = 'Choose a date', value, min, onConfir
                     key={column}
                     ref={chosen ? selectedDay : undefined}
                     role="radio"
-                    aria-label={fullDate.format(day)}
+                    aria-label={fullDate(day)}
                     aria-checked={chosen}
                     aria-disabled={past}
                     disabled={past}
@@ -129,11 +137,11 @@ function OpenDatePicker({ visible, title = 'Choose a date', value, min, onConfir
         </View>
       </View>
       <Text variant="label" color={selected ? 'text' : 'muted'} style={styles.summary}>
-        {selected ? fullDate.format(selected) : 'No day chosen yet'}
+        {selected ? fullDate(selected) : words.date.none}
       </Text>
       <View style={styles.actions}>
-        <Button label="Use this date" onPress={() => selected && onConfirm(selected)} disabled={!selected} />
-        <Button variant="text" label="Cancel" onPress={onCancel} />
+        <Button label={words.date.confirm} onPress={() => selected && onConfirm(selected)} disabled={!selected} />
+        <Button variant="text" label={words.cancel} onPress={onCancel} />
       </View>
     </Dialog>
   )

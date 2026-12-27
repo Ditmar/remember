@@ -1,4 +1,5 @@
 import { View } from 'react-native'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { Button } from '../Button/Button'
 import { Notice } from '../Notice/Notice'
@@ -12,12 +13,13 @@ export interface ErrorStateProps {
   retrying?: boolean
 }
 
-export function ErrorState({ title, message, onRetry, retryLabel = 'Try again', retrying = false }: ErrorStateProps) {
+export function ErrorState({ title, message, onRetry, retryLabel, retrying = false }: ErrorStateProps) {
   const styles = useStyles()
+  const words = useWords()
   return (
     <View style={styles.container}>
       <Notice tone="error" title={title} message={message} />
-      <Button label={retryLabel} onPress={onRetry} loading={retrying} />
+      <Button label={retryLabel ?? words.tryAgain} onPress={onRetry} loading={retrying} />
     </View>
   )
 }

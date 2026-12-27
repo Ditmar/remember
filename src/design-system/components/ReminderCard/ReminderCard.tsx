@@ -4,6 +4,7 @@ import type { IconName } from '../../icons/paths'
 import { useLines } from '../../internal/largeText'
 import { useCardStyles } from '../../internal/surfaces'
 import { Touchable } from '../../internal/Touchable'
+import { type SystemWords, useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import type { ColorName } from '../../tokens'
 import { Checkbox } from '../Checkbox/Checkbox'
@@ -23,23 +24,25 @@ export interface ReminderCardProps {
   onCompletedChange?: (completed: boolean) => void
 }
 
-const looks: Record<ReminderStatus, { icon: IconName; color: ColorName; describe: (when: string) => string }> = {
-  pending: { icon: 'clock', color: 'warning', describe: (when) => `${when} · Pending` },
-  overdue: { icon: 'error', color: 'danger', describe: (when) => `Overdue · ${when}` },
-  completed: { icon: 'check', color: 'success', describe: (when) => `Done · ${when}` },
+const looks: Record<ReminderStatus, { icon: IconName; color: ColorName; words: keyof SystemWords['reminder'] }> = {
+  pending: { icon: 'clock', color: 'warning', words: 'pending' },
+  overdue: { icon: 'error', color: 'danger', words: 'overdue' },
+  completed: { icon: 'check', color: 'success', words: 'done' },
 }
 
 export function ReminderCard({ text, status, when, later = false, onPress, onCompletedChange }: ReminderCardProps) {
   const card = useCardStyles()
   const styles = useStyles()
   const lines = useLines(3)
-  const { icon, describe } = looks[status]
+  const words = useWords().reminder
+  const { icon } = looks[status]
+  const describe = words[looks[status].words]
   const color = status === 'pending' && later ? 'muted' : looks[status].color
   return (
     <View style={[card.card, styles.row]}>
       {onCompletedChange && (
         <View style={styles.checkbox}>
-          <Checkbox label={`Done: ${text}`} checked={status === 'completed'} onCheckedChange={onCompletedChange} />
+          <Checkbox label={words.mark(text)} checked={status === 'completed'} onCheckedChange={onCompletedChange} />
         </View>
       )}
       <Touchable
