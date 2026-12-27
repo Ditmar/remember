@@ -1,4 +1,5 @@
 import { IconButton } from '@/design-system'
+import { useTexts } from '@/ui/ServicesProvider'
 import type { VoiceControl } from './useVoice'
 
 interface VoiceButtonProps {
@@ -9,11 +10,12 @@ interface VoiceButtonProps {
 }
 
 export function VoiceButton({ voice, label, disabled = false }: VoiceButtonProps) {
+  const { voice: t } = useTexts()
   return (
     <IconButton
       icon={voice.active ? 'stop' : 'microphone'}
       variant={voice.active ? 'solid' : 'tinted'}
-      label={voice.active ? 'Stop listening' : label}
+      label={voice.active ? t.stop : label}
       onPress={voice.toggle}
       disabled={disabled}
     />

@@ -10,6 +10,16 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "preview": {
+      "distribution": "internal",
+      "node": "24.22.2",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://bff-remember-production.up.railway.app"
+      }
     }
   }
 }

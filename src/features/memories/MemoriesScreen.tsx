@@ -17,27 +17,28 @@ import { explain } from '@/domain/errors'
 import type { Memory } from '@/domain/memory'
 import { type Group, groupByDay, groupByDue } from '@/domain/lists'
 import { AppScreen } from '@/ui/AppScreen'
+import { useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useMemoryList } from './queries'
 import { SavedCard } from './SavedCard'
 import { TaskCard } from './TaskCard'
 import { useCompletion } from './useCompletion'
 
-const views: { value: MemoryFilter; label: string }[] = [
-  { value: 'all', label: 'Recent' },
-  { value: 'pending', label: 'Pending' },
-]
-
 export function MemoriesScreen({ filter, onFilter }: { filter: MemoryFilter; onFilter: (filter: MemoryFilter) => void }) {
   const styles = useStyles()
+  const { memories: t } = useTexts()
+  const views: { value: MemoryFilter; label: string }[] = [
+    { value: 'all', label: t.recent },
+    { value: 'pending', label: t.pending },
+  ]
   return (
     <AppScreen
       tab="memories"
       scroll={false}
       header={
         <View style={styles.header}>
-          <AppHeader variant="title" title="My memories" />
-          <SegmentedControl label="Show" options={views} value={filter} onChange={onFilter} />
+          <AppHeader variant="title" title={t.title} />
+          <SegmentedControl label={t.show} options={views} value={filter} onChange={onFilter} />
         </View>
       }
     >
@@ -51,11 +52,12 @@ function MemoryList({ filter, onFilter }: { filter: MemoryFilter; onFilter: (fil
   const styles = useStyles()
   const { colors } = useTheme()
   const now = useNow()
+  const { memories: t, errors, dates } = useTexts()
   const list = useMemoryList(filter)
   const { setCompleted, changing } = useCompletion()
   const [refreshing, setRefreshing] = useState(false)
   const pending = filter === 'pending'
-  const groups = pending ? groupByDue(list.items, now) : groupByDay(list.items, now)
+  const groups = pending ? groupByDue(list.items, now, t.groups) : groupByDay(list.items, now, dates.formatDayTitle)
 
   function loadMore() {
     if (list.hasNextPage && !list.isFetchingNextPage && !list.isFetchNextPageError) void list.fetchNextPage()
@@ -86,7 +88,7 @@ function MemoryList({ filter, onFilter }: { filter: MemoryFilter; onFilter: (fil
       onEndReachedThreshold={0.6}
       ListHeaderComponent={
         <Text variant="label" color="muted" aria-live="polite" style={styles.total}>
-          {list.isSuccess ? summary(list.total, pending) : ' '}
+          {list.isSuccess ? (pending ? t.toDo : t.saved)(list.total) : ' '}
         </Text>
       }
       renderSectionHeader={({ section }) => (
@@ -111,13 +113,13 @@ function MemoryList({ filter, onFilter }: { filter: MemoryFilter; onFilter: (fil
       ListEmptyComponent={<Nothing list={list} pending={pending} onSeeAll={() => onFilter('all')} />}
       ListFooterComponent={
         list.isFetchingNextPage ? (
-          <Skeleton count={1} label="Loading more" />
+          <Skeleton count={1} label={t.loadingMore} />
         ) : list.isFetchNextPageError ? (
           <View style={styles.more}>
             <Text variant="small" color="muted" role="alert">
-              We could not load more. {explain(list.error)}
+              {t.notMore} {explain(list.error, errors)}
             </Text>
-            <Button variant="secondary" label="Try again" onPress={() => void list.fetchNextPage()} />
+            <Button variant="secondary" label={t.tryAgain} onPress={() => void list.fetchNextPage()} />
           </View>
         ) : undefined
       }
@@ -135,13 +137,14 @@ interface NothingProps {
 function Nothing({ list, pending, onSeeAll }: NothingProps) {
   const styles = useStyles()
   const router = useRouter()
+  const { memories: t, home, errors } = useTexts()
   const write = () => router.push('/memory/new')
   if (list.isPending) return <Skeleton />
   if (list.isError) {
     return (
       <ErrorState
-        title="We could not load your memories"
-        message={`${explain(list.error)} Your memories are safe.`}
+        title={home.notLoaded}
+        message={`${explain(list.error, errors)} ${home.safe}`}
         onRetry={() => void list.refetch()}
         retrying={list.isFetching}
       />
@@ -150,9 +153,9 @@ function Nothing({ list, pending, onSeeAll }: NothingProps) {
   if (!pending) {
     return (
       <EmptyState
-        title="No memories yet"
-        message="A place, a name or something to do. Start with a small detail."
-        action={{ label: 'Save a memory', onPress: write }}
+        title={t.empty.title}
+        message={t.empty.message}
+        action={{ label: t.save, onPress: write }}
       />
     )
   }
@@ -160,18 +163,13 @@ function Nothing({ list, pending, onSeeAll }: NothingProps) {
     <View style={styles.more}>
       <EmptyState
         icon="check"
-        title="All done"
-        message="You have nothing pending. The memories you mark as pending will be here."
-        action={{ label: 'Save a memory', onPress: write }}
+        title={t.done.title}
+        message={t.done.message}
+        action={{ label: t.save, onPress: write }}
       />
-      <Button variant="text" label="See my memories" onPress={onSeeAll} />
+      <Button variant="text" label={t.seeAll} onPress={onSeeAll} />
     </View>
   )
-}
-
-function summary(total: number, pending: boolean): string {
-  if (pending) return total === 1 ? '1 thing to do' : `${total} things to do`
-  return total === 1 ? '1 memory saved' : `${total} memories saved`
 }
 
 const useStyles = makeStyles(({ spacing, sizes }) => ({

@@ -1,6 +1,7 @@
 import { Animated, View } from 'react-native'
 import { useLoop } from '../../internal/motion'
 import { useCardStyles } from '../../internal/surfaces'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 
 export interface SkeletonProps {
@@ -10,13 +11,14 @@ export interface SkeletonProps {
 }
 
 /** The shape of the list while it loads. For a search, use a `loading` Notice. */
-export function Skeleton({ count = 3, label = 'Loading your memories' }: SkeletonProps) {
+export function Skeleton({ count = 3, label }: SkeletonProps) {
   const card = useCardStyles()
   const styles = useStyles()
+  const words = useWords()
   const pulse = useLoop(800, { backAndForth: true })
   const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] })
   return (
-    <View accessible role="progressbar" aria-label={label} aria-busy style={styles.list}>
+    <View accessible role="progressbar" aria-label={label ?? words.loading} aria-busy style={styles.list}>
       {Array.from({ length: count }, (_, index) => (
         <View key={index} style={[card.card, styles.card]}>
           <Animated.View style={[styles.line, { width: index % 2 ? '65%' : '84%', opacity }]} />

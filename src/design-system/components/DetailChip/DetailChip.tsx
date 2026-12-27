@@ -2,6 +2,7 @@ import { View } from 'react-native'
 import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/paths'
 import { Touchable } from '../../internal/Touchable'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { IconButton } from '../IconButton/IconButton'
 import { Text } from '../Text/Text'
@@ -19,17 +20,14 @@ export interface DetailChipProps {
   fill?: boolean
 }
 
-const details: Record<DetailKind, { icon: IconName; label: string }> = {
-  photo: { icon: 'camera', label: 'Photo' },
-  person: { icon: 'person', label: 'Person' },
-  place: { icon: 'place', label: 'Place' },
-  item: { icon: 'item', label: 'Item' },
-}
+const icons: Record<DetailKind, IconName> = { photo: 'camera', person: 'person', place: 'place', item: 'item' }
 
 /** A detail the person adds by hand. The app never fills it in. */
 export function DetailChip({ kind, value, onPress, onRemove, fill = false }: DetailChipProps) {
   const styles = useStyles()
-  const { icon, label } = details[kind]
+  const words = useWords().detail
+  const icon = icons[kind]
+  const label = words[kind]
   const content = (
     <>
       <Icon name={icon} color={onRemove && value ? 'primary' : 'primaryOnTint'} size={20} />
@@ -38,7 +36,7 @@ export function DetailChip({ kind, value, onPress, onRemove, fill = false }: Det
       </Text>
     </>
   )
-  const name = value ? `${label}: ${value}` : `Add ${label.toLowerCase()}`
+  const name = value ? `${label}: ${value}` : words.add(label)
   const removable = value !== undefined && value !== '' && onRemove
   // Alone, it is the chip itself. Inside another view that also grows, iOS
   // would make a row of chips as tall as if each one had its own line.
@@ -58,7 +56,7 @@ export function DetailChip({ kind, value, onPress, onRemove, fill = false }: Det
   return (
     <View style={[styles.chip, styles.filled, fill && styles.fill]}>
       {main}
-      <IconButton icon="close" color="muted" label={`Remove ${label.toLowerCase()}: ${value}`} onPress={onRemove} />
+      <IconButton icon="close" color="muted" label={words.remove(label, value)} onPress={onRemove} />
     </View>
   )
 }

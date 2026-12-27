@@ -62,7 +62,7 @@ src/
   session/          Who is signed in, and the tokens.
   reminders/        The notifications of the phone. Only phone.ts knows the library.
   flags/            Which features are on. The API decides.
-  language/         The language people write and speak in.
+  language/         The language people use, and everything the app says in English and in Spanish.
   voice/            Turns the voice into text. Only recognizer.ts knows the library.
   storage/          What is kept on the device, behind one small interface.
   services.ts       Puts the pieces together. To change the storage or the API, start here.
@@ -79,6 +79,7 @@ Good to know before changing something:
 - **Drafts are written to the device with every change.** They belong to one account: they survive an expired session, and are removed on signing out.
 - **When a session ends, everything on its way is cancelled** and what was loaded is forgotten, so the next account never sees it.
 - **Days are counted in the time zone of the device**, on the calendar, because some have 23 or 25 hours.
+- **The app speaks the language of the phone**: Spanish on a phone in Spanish, English on any other one, unless another is chosen in Settings. Dates, the 12 or 24-hour clock and the first day of the week follow the phone. The words are in `src/language/words/`: `en.ts` gives the shape and `es.ts` must have every one of them, or the app does not compile. The components of the design system receive theirs through `LocaleProvider`. The questions of iOS for the microphone are in `languages/es.json`.
 - **Each memory is saved with its language** (`es`, `en`…): the one of the phone, or the one chosen in Settings (`src/language/`). The API reads each memory in it when searching by words, so "llave" finds "llaves". Changing the text sends the language again; changing only a detail or the date does not.
 
 ### Where the tokens are kept

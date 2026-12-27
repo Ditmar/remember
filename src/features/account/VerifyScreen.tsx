@@ -4,12 +4,13 @@ import type { TextInputInstance } from 'react-native'
 import { AppHeader, Button, CodeField, Notice, Text } from '@/design-system'
 import { explain, hasCode } from '@/domain/errors'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices, useSessionState } from '@/ui/ServicesProvider'
+import { useServices, useSessionState, useTexts } from '@/ui/ServicesProvider'
 import { useGoBack } from '@/ui/useGoBack'
 
 export function VerifyScreen() {
   const goBack = useGoBack('/sign-in')
   const { session } = useServices()
+  const { verify: t, errors } = useTexts()
   const state = useSessionState()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
@@ -33,15 +34,15 @@ export function VerifyScreen() {
     if (busy) return
     setProblem(undefined)
     setResent(false)
-    if (digits.length < 6) return setError('Write the 6 digits.')
+    if (digits.length < 6) return setError(t.digits)
     setBusy('verifying')
     try {
       await session.signIn(digits)
     } catch (failure) {
       if (hasCode(failure, 'invalid_code')) {
-        setError('That code is not right, or it has expired. Check the last email you received.')
+        setError(t.wrong)
       } else {
-        setProblem({ title: 'We could not check the code', message: explain(failure) })
+        setProblem({ title: t.notChecked, message: explain(failure, errors) })
       }
       setBusy(null)
     }
@@ -58,19 +59,19 @@ export function VerifyScreen() {
       setError(undefined)
       setResent(true)
     } catch (failure) {
-      setProblem({ title: 'We could not send another code', message: explain(failure) })
+      setProblem({ title: t.notSent, message: explain(failure, errors) })
     }
     setBusy(null)
   }
 
   return (
     <AppScreen
-      header={<AppHeader variant="back" title="Check your email" onBack={goBack} />}
+      header={<AppHeader variant="back" title={t.title} onBack={goBack} />}
       footer={
         <>
           {problem && <Notice tone="error" {...problem} />}
           <Button
-            label={busy === 'verifying' ? 'Checking the code…' : 'Continue'}
+            label={busy === 'verifying' ? t.checking : t.continue}
             onPress={() => void verify(code)}
             loading={busy === 'verifying'}
             disabled={busy === 'sending'}
@@ -79,7 +80,7 @@ export function VerifyScreen() {
       }
     >
       <Text color="muted">
-        We sent an access code to <Text variant="bodyStrong">{email}</Text>
+        {t.sentTo} <Text variant="bodyStrong">{email}</Text>
       </Text>
       <CodeField
         ref={field}
@@ -93,15 +94,15 @@ export function VerifyScreen() {
         disabled={busy !== null}
         autoFocus
       />
-      {resent && <Notice tone="success" title="We sent you another code" message="The previous one no longer works here." />}
+      {resent && <Notice tone="success" title={t.resent.title} message={t.resent.message} />}
       <Button
         variant="text"
-        label={busy === 'sending' ? 'Sending…' : wait > 0 ? `Resend code in ${wait} s` : 'Resend code'}
+        label={busy === 'sending' ? t.sending : wait > 0 ? t.resendIn(wait) : t.resend}
         onPress={() => void resend()}
         loading={busy === 'sending'}
         disabled={wait > 0 || busy === 'verifying'}
       />
-      <Button variant="text" label="Change email" onPress={goBack} disabled={busy !== null} />
+      <Button variant="text" label={t.change} onPress={goBack} disabled={busy !== null} />
     </AppScreen>
   )
 }

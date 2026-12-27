@@ -16,6 +16,12 @@ export interface Draft {
 
 export type DraftErrors = Partial<Record<DetailName | 'text' | 'dueAt', string>>
 
+export interface DraftWords {
+  empty: string
+  tooLong: (extra: number) => string
+  pastDate: string
+}
+
 /** The same limits as the API. */
 const limits = { text: 4000, detail: 120 }
 
@@ -51,24 +57,17 @@ export function isEmptyDraft({ text, person, place, item, pending }: Draft): boo
   return `${text}${person}${place}${item}`.trim() === '' && !pending
 }
 
-export function checkDraft(draft: Draft, now: Date): DraftErrors {
+export function checkDraft(draft: Draft, now: Date, words: DraftWords): DraftErrors {
   const content = contentOfDraft(draft)
   const errors: DraftErrors = {}
-  if (!content.text) errors.text = 'Write something you want to remember.'
-  else if (content.text.length > limits.text) errors.text = tooLong(content.text, limits.text)
+  if (!content.text) errors.text = words.empty
+  else if (content.text.length > limits.text) errors.text = words.tooLong(content.text.length - limits.text)
   for (const name of detailNames) {
     const value = content[name]
-    if (value && value.length > limits.detail) errors[name] = tooLong(value, limits.detail)
+    if (value && value.length > limits.detail) errors[name] = words.tooLong(value.length - limits.detail)
   }
   const dueAt = content.task?.dueAt
   // A date that has passed is fine if it was already there.
-  if (dueAt && new Date(dueAt) <= now && dueAt !== draft.original?.task?.dueAt) errors.dueAt = pastDate
+  if (dueAt && new Date(dueAt) <= now && dueAt !== draft.original?.task?.dueAt) errors.dueAt = words.pastDate
   return errors
-}
-
-export const pastDate = 'Choose a future date and time, or save it without a date.'
-
-function tooLong(text: string, limit: number): string {
-  const extra = text.length - limit
-  return `It is too long. Remove ${extra} ${extra === 1 ? 'character' : 'characters'}.`
 }

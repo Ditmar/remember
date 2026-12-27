@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Recuerda",
+    "NSMicrophoneUsageDescription": "Recuerda escucha solo mientras usas el micrófono, para escribir lo que dices.",
+    "NSSpeechRecognitionUsageDescription": "Recuerda convierte lo que dices en texto, para que no tengas que escribirlo."
+  },
+  "android": {
+    "app_name": "Recuerda"
+  }
+}

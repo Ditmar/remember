@@ -1,4 +1,4 @@
-import { getLocales } from 'expo-localization'
+import { getCalendars, getLocales } from 'expo-localization'
 import type { ThemePreference } from '@/design-system'
 import { AccountApi } from './api/account'
 import { createHttp } from './api/http'
@@ -24,8 +24,13 @@ export function createServices(baseUrl: string) {
   const http = createHttp({ baseUrl })
   const flags = new Flags(http, deviceStorage)
   const drafts = new Drafts(deviceStorage)
-  const reminders = new Reminders(phone, deviceStorage)
-  const language = new Language(deviceStorage, () => getLocales().map(({ languageTag }) => languageTag))
+  const language = new Language(
+    deviceStorage,
+    () => getLocales().map(({ languageTag }) => languageTag),
+    () => getCalendars()[0] ?? {},
+  )
+  const reminders = new Reminders(phone, deviceStorage, () => language.texts().reminders.alert)
+  language.subscribe(reminders.rewrite)
   const session = new Session({
     http,
     account: new AccountApi(http),

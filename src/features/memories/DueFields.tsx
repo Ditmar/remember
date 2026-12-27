@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Keyboard } from 'react-native'
 import { Button, DatePicker, Notice, SettingRow, TimePicker } from '@/design-system'
 import { ReminderHint } from '../reminders/ReminderHint'
-import { atTime, formatLongDay, formatTime, withDay } from '@/domain/dates'
+import { atTime, withDay } from '@/domain/dates'
+import { useTexts } from '@/ui/ServicesProvider'
 
 interface DueFieldsProps {
   dueAt: string | null
@@ -14,6 +15,7 @@ interface DueFieldsProps {
 
 /** The date of a to-do, which is optional. The time appears once there is a date. */
 export function DueFields({ dueAt, onChange, now, error, disabled }: DueFieldsProps) {
+  const { form: t, dates } = useTexts()
   const [choosing, setChoosing] = useState<'date' | 'time' | null>(null)
   const due = dueAt ? new Date(dueAt) : null
   const open = (picker: 'date' | 'time') => {
@@ -29,23 +31,23 @@ export function DueFields({ dueAt, onChange, now, error, disabled }: DueFieldsPr
     <>
       <SettingRow
         icon="calendar"
-        title={due ? formatLongDay(due) : 'Add a date'}
-        helper={due ? 'Date. Tap to change it.' : 'Optional'}
+        title={due ? dates.formatLongDay(due) : t.addDate}
+        helper={due ? t.changeDate : t.optional}
         onPress={() => open('date')}
         disabled={disabled}
       />
       {due && (
         <SettingRow
           icon="clock"
-          title={formatTime(due)}
-          helper="Time. Tap to change it."
+          title={dates.formatTime(due)}
+          helper={t.changeTime}
           onPress={() => open('time')}
           disabled={disabled}
         />
       )}
       {due && due > now && <ReminderHint />}
-      {error !== undefined && <Notice tone="error" title="Check the date" message={error} />}
-      {due && <Button variant="text" label="Remove the date" onPress={() => onChange(null)} disabled={disabled} />}
+      {error !== undefined && <Notice tone="error" title={t.checkDate} message={error} />}
+      {due && <Button variant="text" label={t.removeDate} onPress={() => onChange(null)} disabled={disabled} />}
       <DatePicker
         visible={choosing === 'date'}
         value={due}

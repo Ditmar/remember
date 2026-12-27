@@ -1,4 +1,5 @@
 /** The only door to the design system: the rest of the app imports from here. */
+export { LocaleProvider, englishWords, type LocaleSettings, type SystemWords } from './locale/LocaleProvider'
 export { ThemeProvider, makeStyles, useTheme, useThemePreference, type ThemePreference } from './theme/ThemeProvider'
 export type { Theme } from './theme/theme'
 export { fonts, type ColorName, type TextVariant } from './tokens'

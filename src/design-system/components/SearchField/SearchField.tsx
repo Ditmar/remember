@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from 'react'
 import { Pressable, type TextInputInstance } from 'react-native'
 import { Icon } from '../../icons/Icon'
 import { Input } from '../../internal/Input'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { IconButton } from '../IconButton/IconButton'
 
@@ -21,13 +22,14 @@ export function SearchField({
   value,
   onChangeText,
   onSubmit,
-  label = 'Search your memories',
-  placeholder = 'Ask about your memories',
-  clearLabel = 'Clear search',
+  label,
+  placeholder,
+  clearLabel,
   autoFocus = false,
   action,
 }: SearchFieldProps) {
   const styles = useStyles()
+  const words = useWords().search
   const input = useRef<TextInputInstance>(null)
   const [focused, setFocused] = useState(false)
   return (
@@ -42,11 +44,11 @@ export function SearchField({
       <Input
         ref={input}
         role="searchbox"
-        aria-label={label}
+        aria-label={label ?? words.label}
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
-        placeholder={placeholder}
+        placeholder={placeholder ?? words.placeholder}
         autoFocus={autoFocus}
         enterKeyHint="search"
         onFocus={() => setFocused(true)}
@@ -58,7 +60,7 @@ export function SearchField({
         <IconButton
           icon="close"
           color="muted"
-          label={clearLabel}
+          label={clearLabel ?? words.clear}
           onPress={() => {
             onChangeText('')
             input.current?.focus()

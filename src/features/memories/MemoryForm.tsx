@@ -3,12 +3,11 @@ import * as Crypto from 'expo-crypto'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Keyboard, Platform, type TextInputInstance, type ViewInstance } from 'react-native'
 import { AppHeader, Button, Notice, SettingRow, Text, TextArea } from '@/design-system'
-import { formatSaved } from '@/domain/dates'
 import { checkDraft, type Draft, type DraftErrors, draftOf } from '@/domain/draft'
 import { ApiError, explain, hasCode } from '@/domain/errors'
 import { type Memory, taskStatus } from '@/domain/memory'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices } from '@/ui/ServicesProvider'
+import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
@@ -34,6 +33,7 @@ type Problem = { kind: 'failed'; message: string } | { kind: 'conflict'; latest:
 
 export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, onBack, onSaved }: MemoryFormProps) {
   const { memories, reminders } = useServices()
+  const { form: t, errors: errorWords, dates } = useTexts()
   const client = useQueryClient()
   const now = useNow()
   const { draft, update, replace } = form
@@ -75,7 +75,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
     if (saving) return
     voice.cancel()
     setProblem(null)
-    const found = checkDraft(current, new Date())
+    const found = checkDraft(current, new Date(), t.check)
     if (Object.keys(found).length > 0) return reject(found)
     reject({})
     setSaving(true)
@@ -91,9 +91,9 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
       // If the session ended, the draft waits until the person signs in again.
       if (!(error instanceof ApiError) || hasCode(error, 'unauthenticated')) return
       if (hasCode(error, 'not_found')) return setProblem({ kind: 'deleted' })
-      const fields = errorsOf(error)
+      const fields = errorsOf(error, errorWords.rejected)
       if (fields) reject(fields)
-      else setProblem({ kind: 'failed', message: explain(error) })
+      else setProblem({ kind: 'failed', message: explain(error, errorWords) })
     } finally {
       setSaving(false)
     }
@@ -123,33 +123,32 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
       footer={
         <>
           {problem?.kind === 'failed' && (
-            <Notice tone="error" title="We could not save it" message={`Your text is still here. ${problem.message}`} />
+            <Notice tone="error" title={t.notSaved} message={`${t.stillHere} ${problem.message}`} />
           )}
           {problem?.kind === 'conflict' && (
             <>
               <Notice
                 tone="warning"
-                title="It changed on another device"
-                message={`Your text is still here. The latest version, from ${formatSaved(new Date(problem.latest.updatedAt), now)}, says: “${shorten(problem.latest.text)}”`}
+                title={t.conflict.title}
+                message={t.conflict.message(
+                  dates.formatSaved(new Date(problem.latest.updatedAt), now),
+                  shorten(problem.latest.text),
+                )}
               />
-              <Button ref={action} label="Save mine" onPress={() => saveMine(problem.latest)} />
-              <Button variant="secondary" label="Use the latest version" onPress={() => takeLatest(problem.latest)} />
+              <Button ref={action} label={t.conflict.mine} onPress={() => saveMine(problem.latest)} />
+              <Button variant="secondary" label={t.conflict.latest} onPress={() => takeLatest(problem.latest)} />
             </>
           )}
           {problem?.kind === 'deleted' && (
             <>
-              <Notice
-                tone="warning"
-                title="It was deleted on another device"
-                message="Your text is still here. You can save it as a new memory."
-              />
-              <Button ref={action} label="Save as a new memory" onPress={saveAsNew} />
+              <Notice tone="warning" title={t.gone.title} message={t.gone.message} />
+              <Button ref={action} label={t.gone.action} onPress={saveAsNew} />
             </>
           )}
           {(!problem || problem.kind === 'failed') && (
             <Button
               ref={action}
-              label={saving ? 'Saving…' : saveLabel}
+              label={saving ? t.saving : saveLabel}
               onPress={() => void save(draft)}
               loading={saving}
             />
@@ -160,9 +159,9 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
       {children}
       <TextArea
         ref={text}
-        label="Your memory · required"
-        placeholder="What do you want to remember?"
-        helper="For example: “I lent my ladder to Carlos” or “I put the keys in the drawer”."
+        label={t.text}
+        placeholder={t.placeholder}
+        helper={t.helper}
         value={draft.text}
         onChangeText={(value) => {
           // Writing takes over from speaking.
@@ -172,7 +171,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         {...(errors.text !== undefined && { error: errors.text })}
         disabled={saving}
         autoFocus={autoFocus}
-        action={voice.available && <VoiceButton voice={voice} label="Say it instead of writing" disabled={saving} />}
+        action={voice.available && <VoiceButton voice={voice} label={t.speak} disabled={saving} />}
       />
       <VoiceMessage voice={voice} />
       <DetailFields
@@ -183,8 +182,8 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         refs={{ person, place, item }}
       />
       <SettingRow
-        title="Mark as pending"
-        helper="Turn it on for something you have to do. You can add a date."
+        title={t.pending}
+        helper={t.pendingHelper}
         value={draft.pending}
         onValueChange={(pending) => {
           // Makes room for the date, which appears below.
@@ -215,9 +214,11 @@ export function FormTitle({ children }: { children: string }) {
 }
 
 /** Puts each error of the API next to its field. */
-function errorsOf({ fields }: ApiError): DraftErrors | null {
+function errorsOf({ fields }: ApiError, say: (message: string) => string): DraftErrors | null {
   const { text, person, place, item, 'task.dueAt': dueAt } = fields
-  const known = Object.entries({ text, person, place, item, dueAt }).filter(([, message]) => message !== undefined)
+  const known = Object.entries({ text, person, place, item, dueAt }).flatMap(([name, message]) =>
+    message === undefined ? [] : [[name, say(message)]],
+  )
   return known.length > 0 ? Object.fromEntries(known) : null
 }
 

@@ -3,6 +3,7 @@ import { act, cleanup, screen, userEvent, waitFor } from '@testing-library/react
 import { renderRouter } from 'expo-router/testing-library'
 import * as SecureStore from 'expo-secure-store'
 import { FakeApi } from './fakeApi'
+import { locale } from './fakeLocale'
 import { phone } from './fakePhone'
 import { speech } from './fakeSpeech'
 
@@ -17,6 +18,7 @@ beforeEach(async () => {
   globalThis.fetch = api.fetch as unknown as typeof fetch
   phone.reset()
   speech.reset()
+  locale.reset()
   await AsyncStorage.clear()
   await SecureStore.deleteItemAsync('recuerda.session.v1')
 })
@@ -40,10 +42,16 @@ async function signIn(email = ANA) {
   await write('Access code', '482163')
 }
 
-async function openSignedIn() {
+const english = { start: 'Get started', email: 'Email', send: 'Send code', code: 'Access code', home: /What do you want to remember/ }
+
+/** In English, unless the words of another language are given. */
+async function openSignedIn(words = english) {
   await openApp()
-  await signIn()
-  await screen.findByRole('button', { name: /What do you want to remember/ })
+  await press(words.start)
+  await write(words.email, ANA)
+  await press(words.send)
+  await write(words.code, '482163')
+  await screen.findByRole('button', { name: words.home })
 }
 
 async function signOut() {
@@ -86,6 +94,66 @@ describe('signing in', () => {
     api.online = false
     await press('Send code')
     expect(await screen.findByRole('alert')).toHaveTextContent(/We could not send the code.*Check your connection/)
+  })
+})
+
+describe('in the language of the phone', () => {
+  it('speaks Spanish on a phone in Spanish, with its clock', async () => {
+    locale.set(['es-BO', 'en-US'], { uses24hourClock: true, firstWeekday: 2 })
+    await openApp()
+    expect(await heading('Lo que importa merece ser recordado.')).toBeOnTheScreen()
+    await press('Empezar')
+    await write('Correo electrónico', 'ana@')
+    await press('Enviar código')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Debe verse como/)
+    await replace('Correo electrónico', ANA)
+    await press('Enviar código')
+    await write('Código de acceso', '482163')
+    await press('Guardar mi primer recuerdo')
+    await write('Tu recuerdo · obligatorio', 'Devolver el libro')
+    await user.press(await screen.findByRole('switch', { name: 'Marcar como pendiente' }))
+    await press('Agregar una fecha')
+    await press('Mes siguiente')
+    await user.press((await screen.findAllByRole('radio')).at(-1)!)
+    await press('Usar esta fecha')
+    await press('09:00')
+    expect(screen.queryByRole('radio', { name: 'p. m.' })).toBeNull()
+    await user.press(await screen.findByRole('radio', { name: 'Hora 18' }))
+    await press('Usar esta hora')
+    expect(await button('18:00')).toBeOnTheScreen()
+    await press('Guardar recuerdo')
+
+    expect(await screen.findByText('Recuerdo guardado. Ya puedes encontrarlo.')).toBeOnTheScreen()
+    const body = api.callsTo('POST', '/memories')[0]?.body ?? {}
+    expect(body.language).toBe('es')
+    expect(new Date((body.task as { dueAt: string }).dueAt).getHours()).toBe(18)
+    await waitFor(() => expect([...phone.scheduled.values()][0]?.content.title).toBe('Querías recordar'))
+  })
+
+  it('changes at once when another language is chosen', async () => {
+    locale.set(['es-ES'], { uses24hourClock: true, firstWeekday: 2 })
+    await openSignedIn({
+      start: 'Empezar',
+      email: 'Correo electrónico',
+      send: 'Enviar código',
+      code: 'Código de acceso',
+      home: /Qué quieres recordar/,
+    })
+    await press('Ajustes')
+    await user.press(await screen.findByRole('radio', { name: 'English' }))
+    expect(await heading('Settings')).toBeOnTheScreen()
+    await press('Back')
+    expect(await button(/What do you want to remember/)).toBeOnTheScreen()
+  })
+
+  it('is in English when the phone has a language the app does not, but memories keep that one', async () => {
+    locale.set(['pt-BR'], { uses24hourClock: true, firstWeekday: 1 })
+    await openSignedIn()
+    await press('Save my first memory')
+    await write('Your memory · required', 'As chaves estão na gaveta')
+    await press('Save memory')
+    await button(/As chaves estão na gaveta/)
+    expect(api.callsTo('POST', '/memories')[0]?.body.language).toBe('pt')
   })
 })
 
@@ -171,10 +239,10 @@ describe('writing', () => {
     await button(/The keys are in the drawer/)
     await press('Settings')
     await user.press(await screen.findByRole('radio', { name: 'Español' }))
-    await press('Back')
-    await press('Save a memory')
-    await write('Your memory · required', 'Las llaves están en el cajón')
-    await press('Save memory')
+    await press('Atrás')
+    await press('Guardar un recuerdo')
+    await write('Tu recuerdo · obligatorio', 'Las llaves están en el cajón')
+    await press('Guardar recuerdo')
     await button(/Las llaves están en el cajón/)
     expect(api.callsTo('POST', '/memories').map((call) => call.body.language)).toEqual(['en', 'es'])
   })
@@ -681,9 +749,10 @@ describe('speaking', () => {
     await openSignedIn()
     await press('Settings')
     await user.press(await screen.findByRole('radio', { name: 'Español' }))
-    await press('Back')
-    await press('Save a memory')
-    await startSpeaking()
+    await press('Atrás')
+    await press('Guardar un recuerdo')
+    await press('Dilo en vez de escribirlo')
+    await waitFor(() => expect(speech.listening).toBe(true))
     expect(speech.started.at(-1)?.lang).toMatch(/^es/)
   })
 })

@@ -1,5 +1,6 @@
 import { Image, type ImageSourcePropType, type StyleProp, View, type ViewStyle } from 'react-native'
 import { Touchable } from '../../internal/Touchable'
+import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { IconButton } from '../IconButton/IconButton'
 
@@ -15,6 +16,7 @@ export interface PhotoThumbnailProps {
 
 export function PhotoThumbnail({ source, label, onPress, onRemove, style }: PhotoThumbnailProps) {
   const styles = useStyles()
+  const words = useWords().photo
   return (
     <View style={[styles.frame, style]}>
       {onPress ? (
@@ -29,7 +31,7 @@ export function PhotoThumbnail({ source, label, onPress, onRemove, style }: Phot
           icon="close"
           variant="surface"
           color="text"
-          label={`Remove ${label}`}
+          label={words.remove(label)}
           onPress={onRemove}
           style={styles.remove}
         />

@@ -57,8 +57,10 @@ function storage(): Storage & { saved: Map<string, string> } {
   }
 }
 
-async function open(phone = new SlowPhone(), device = storage()) {
-  const reminders = new Reminders(phone, device)
+const english = { title: 'You wanted to remember', channel: 'Reminders' }
+
+async function open(phone = new SlowPhone(), device = storage(), words = () => english) {
+  const reminders = new Reminders(phone, device, words)
   await reminders.start()
   await reminders.open('ana')
   return { phone, device, reminders }
@@ -78,18 +80,18 @@ describe('what gets an alert', () => {
       memory('done', at(5), { task: { dueAt: at(5), completedAt: at(-1) } }),
       memory('note', null, { task: null }),
     ]
-    expect(alertsFor('ana', memories, now).map(({ id }) => id)).toEqual(['soon', 'later'])
+    expect(alertsFor('ana', memories, now, english.title).map(({ id }) => id)).toEqual(['soon', 'later'])
   })
 
   it('never goes over what iOS keeps', () => {
     const memories = Array.from({ length: 100 }, (_, index) => memory(String(index), at(100 - index)))
-    const alerts = alertsFor('ana', memories, now)
+    const alerts = alertsFor('ana', memories, now, english.title)
     expect(alerts).toHaveLength(MAX_ALERTS)
     expect(alerts[0]?.id).toBe('99')
   })
 
   it('shortens a long text without breaking an emoji', () => {
-    const [alert] = alertsFor('ana', [memory('1', at(5), { text: '🪜'.repeat(300) })], now)
+    const [alert] = alertsFor('ana', [memory('1', at(5), { text: '🪜'.repeat(300) })], now, english.title)
     expect(alert?.text).toBe(`${'🪜'.repeat(200)}…`)
   })
 })
@@ -115,6 +117,18 @@ describe('the alerts of the phone', () => {
     expect(phone.ids).toEqual(['1'])
   })
 
+  it('are written again in the language that is chosen', async () => {
+    let words = english
+    const { phone, reminders } = await open(undefined, undefined, () => words)
+    reminders.update('ana', [memory('1', inHours(1))])
+    await settle()
+    expect(phone.alerts.get('1')?.title).toBe('You wanted to remember')
+    words = { title: 'Querías recordar', channel: 'Recordatorios' }
+    reminders.rewrite()
+    await settle()
+    expect(phone.alerts.get('1')).toMatchObject({ title: 'Querías recordar', text: 'Memory 1' })
+  })
+
   it('end up as in the last change when several come at once', async () => {
     const { phone, reminders } = await open()
     reminders.update('ana', [memory('1', inHours(1)), memory('2', inHours(1)), memory('3', inHours(1))])
@@ -128,7 +142,7 @@ describe('the alerts of the phone', () => {
     const { phone, reminders } = await open()
     reminders.update('ana', [memory('1', inHours(1)), memory('2', inHours(1)), memory('3', inHours(1))])
     await new Promise((resolve) => setTimeout(resolve, 3))
-    phone.shown.set('0', { id: '0', owner: 'ana', text: 'A secret', at: 0 })
+    phone.shown.set('0', { id: '0', owner: 'ana', title: '', text: 'A secret', at: 0 })
     await reminders.clear()
     expect(phone.ids).toEqual([])
     expect(phone.shown.size).toBe(0)
@@ -140,8 +154,8 @@ describe('the alerts of the phone', () => {
 
   it('stay until the list arrives, but those of another account go at once', async () => {
     const phone = new SlowPhone()
-    phone.alerts.set('1', { id: '1', owner: 'ana', text: 'Memory 1', at: Date.now() + HOUR })
-    phone.alerts.set('2', { id: '2', owner: 'luis', text: 'A secret', at: Date.now() + HOUR })
+    phone.alerts.set('1', { id: '1', owner: 'ana', title: english.title, text: 'Memory 1', at: Date.now() + HOUR })
+    phone.alerts.set('2', { id: '2', owner: 'luis', title: english.title, text: 'A secret', at: Date.now() + HOUR })
     await open(phone)
     expect(phone.ids).toEqual(['1'])
   })
@@ -161,7 +175,7 @@ describe('the alerts of the phone', () => {
 
   it('leave the list of the phone once they are done, and stay there while they are not', async () => {
     const { phone, reminders } = await open()
-    const alert = (id: string) => ({ id, owner: 'ana', text: '', at: Date.now() - HOUR })
+    const alert = (id: string) => ({ id, owner: 'ana', title: '', text: '', at: Date.now() - HOUR })
     phone.shown.set('pending', alert('pending'))
     phone.shown.set('done', alert('done'))
     phone.shown.set('moved', alert('moved'))

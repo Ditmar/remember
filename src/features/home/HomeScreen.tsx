@@ -5,7 +5,7 @@ import { AppHeader, Button, EmptyState, ErrorState, makeStyles, Skeleton, Text }
 import { explain } from '@/domain/errors'
 import { dueGroup } from '@/domain/lists'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices } from '@/ui/ServicesProvider'
+import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useMemoryList } from '../memories/queries'
 import { SavedCard } from '../memories/SavedCard'
@@ -20,6 +20,7 @@ export function HomeScreen() {
   const router = useRouter()
   const now = useNow()
   const { drafts } = useServices()
+  const { home: t, errors } = useTexts()
   const recent = useMemoryList('all')
   const pending = useMemoryList('pending')
   const { setCompleted, changing } = useCompletion()
@@ -38,8 +39,8 @@ export function HomeScreen() {
   if (failed) {
     content = (
       <ErrorState
-        title="We could not load your memories"
-        message={`${explain(failed.error)} Your memories are safe.`}
+        title={t.notLoaded}
+        message={`${explain(failed.error, errors)} ${t.safe}`}
         onRetry={retry}
         retrying={recent.isFetching || pending.isFetching}
       />
@@ -49,9 +50,9 @@ export function HomeScreen() {
   } else if (recent.items.length === 0) {
     content = (
       <EmptyState
-        title="What matters has a place"
-        message="Save your first memory. You will find it later by asking about it."
-        action={{ label: 'Save my first memory', onPress: write }}
+        title={t.empty.title}
+        message={t.empty.message}
+        action={{ label: t.empty.action, onPress: write }}
       />
     )
   } else {
@@ -59,8 +60,8 @@ export function HomeScreen() {
       <>
         {due.length > 0 && (
           <Group
-            title="Today and overdue"
-            more={due.length > SHOWN && 'See everything pending'}
+            title={t.due}
+            more={due.length > SHOWN && t.allDue}
             onMore={() => router.navigate({ pathname: '/memories', params: { show: 'pending' } })}
           >
             {due.slice(0, SHOWN).map((memory) => (
@@ -75,8 +76,8 @@ export function HomeScreen() {
           </Group>
         )}
         <Group
-          title="Recent"
-          more={recent.total > SHOWN && 'See all my memories'}
+          title={t.recent}
+          more={recent.total > SHOWN && t.allRecent}
           onMore={() => router.navigate({ pathname: '/memories', params: { show: 'all' } })}
         >
           {recent.items.slice(0, SHOWN).map((memory) => (

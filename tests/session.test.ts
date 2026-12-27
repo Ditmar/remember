@@ -4,6 +4,7 @@ import { MemoriesApi } from '@/api/memories'
 import { findApiUrl } from '@/config'
 import { emptyDraft } from '@/domain/draft'
 import { ApiError, explain } from '@/domain/errors'
+import { en } from '@/language/words/en'
 import { Session } from '@/session/session'
 import { Drafts } from '@/storage/drafts'
 import type { Storage } from '@/storage/storage'
@@ -232,8 +233,8 @@ describe('the errors', () => {
   })
 
   it('never shows technical details', () => {
-    expect(explain(new ApiError('internal_error', 'x', 500))).toMatch(/on our side/)
-    expect(explain(new TypeError('undefined is not a function'))).toBe('Something went wrong. Try again.')
+    expect(explain(new ApiError('internal_error', 'x', 500), en.errors)).toMatch(/on our side/)
+    expect(explain(new TypeError('undefined is not a function'), en.errors)).toBe('Something went wrong. Try again.')
   })
 })
 

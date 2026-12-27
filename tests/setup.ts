@@ -19,3 +19,5 @@ jest.mock('expo-notifications', () => jest.requireActual<typeof import('./fakePh
 Object.assign(globalThis.expo.modules, {
   ExpoSpeechRecognition: jest.requireActual<typeof import('./fakeSpeech')>('./fakeSpeech').speech.module,
 })
+
+jest.mock('expo-localization', () => jest.requireActual<typeof import('./fakeLocale')>('./fakeLocale').locale.module)
