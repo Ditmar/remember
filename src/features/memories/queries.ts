@@ -16,6 +16,8 @@ const keys = {
   one: (id: string) => ['memory', id] as const,
   dated: ['dated'] as const,
   searches: ['search'] as const,
+  days: ['days'] as const,
+  day: (from: Date, to: Date) => ['days', from.toISOString(), to.toISOString()] as const,
   search: (question: string) => ['search', question] as const,
 }
 
@@ -51,6 +53,16 @@ export function useDatedMemories() {
     queryFn: ({ signal }) => memories.listDated(MAX_ALERTS, signal),
     // Opening the app may be the only chance to learn about another device before the time comes.
     refetchOnWindowFocus: 'always',
+  })
+}
+
+/** What there is to do on some days, done or not. */
+export function useDays(range: { from: Date; to: Date } | null) {
+  const { memories } = useServices()
+  return useQuery({
+    queryKey: range ? keys.day(range.from, range.to) : keys.days,
+    queryFn: ({ signal }) => memories.onDays(range!.from, range!.to, signal),
+    enabled: range !== null,
   })
 }
 
@@ -95,6 +107,7 @@ async function refreshLists(client: QueryClient): Promise<void> {
   await Promise.all([
     client.invalidateQueries({ queryKey: keys.lists }),
     client.invalidateQueries({ queryKey: keys.searches }),
+    client.invalidateQueries({ queryKey: keys.days }),
   ])
 }
 

@@ -177,7 +177,17 @@ export class FakeApi {
 
     if (method === 'GET' && path.startsWith('/memories?')) {
       const query = new URLSearchParams(path.split('?')[1])
-      const all = query.get('status') === 'pending' ? mine.filter((m) => m.task && !m.task.completedAt) : mine
+      let all = query.get('status') === 'pending' ? mine.filter((m) => m.task && !m.task.completedAt) : mine
+      const [dueFrom, dueTo] = [query.get('dueFrom'), query.get('dueTo')]
+      if (dueFrom || dueTo) {
+        all = all
+          .filter(({ task }) => task?.dueAt && (!dueFrom || task.dueAt >= dueFrom) && (!dueTo || task.dueAt < dueTo))
+          .sort((a, b) => a.task!.dueAt!.localeCompare(b.task!.dueAt!))
+      }
+      for (const detail of ['person', 'place', 'item'] as const) {
+        const wanted = query.get(detail)?.toLowerCase()
+        if (wanted) all = all.filter((m) => m[detail]?.toLowerCase() === wanted)
+      }
       const from = Number(query.get('cursor') ?? 0)
       const next = from + 30 < all.length ? String(from + 30) : null
       return { status: 200, body: { items: all.slice(from, from + 30).map(present), next, total: all.length } }

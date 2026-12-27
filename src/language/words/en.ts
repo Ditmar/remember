@@ -240,6 +240,12 @@ export const en = {
     save: 'Save a memory',
     related: (count: number) => plural(count, 'related memory', 'related memories'),
     exact: 'Your words, exactly as you saved them.',
+    day: {
+      count: (count: number) => plural(count, 'thing to do', 'things to do'),
+      nothing: 'Nothing to do that day.',
+      failed: 'We could not see what you have that day',
+      searchStill: 'Your memories are searched anyway.',
+    },
   },
   settings: {
     title: 'Settings',

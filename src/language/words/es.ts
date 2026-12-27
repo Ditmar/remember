@@ -293,6 +293,12 @@ export const es: Words = {
     save: 'Guardar un recuerdo',
     related: (count) => plural(count, 'recuerdo relacionado', 'recuerdos relacionados'),
     exact: 'Tus palabras, tal como las guardaste.',
+    day: {
+      count: (count) => plural(count, 'cosa por hacer', 'cosas por hacer'),
+      nothing: 'No tienes nada pendiente ese día.',
+      failed: 'No pudimos ver lo que tienes ese día',
+      searchStill: 'Igual buscamos en tus recuerdos.',
+    },
   },
   settings: {
     title: 'Ajustes',

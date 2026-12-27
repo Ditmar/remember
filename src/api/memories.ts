@@ -70,6 +70,22 @@ export class MemoriesApi {
     return dated
   }
 
+  /** The to-dos whose date is in [from, to), done or not, by time. */
+  async onDays(from: Date, to: Date, signal?: AbortSignal): Promise<Memory[]> {
+    const query = new URLSearchParams({ dueFrom: from.toISOString(), dueTo: to.toISOString(), limit: '100' })
+    const page = await this.send({
+      method: 'GET',
+      path: `/memories?${query}`,
+      signal,
+      parse: (body) => list(record(body).items, memory),
+    })
+    // An API from before these filters ignores them and sends everything.
+    return page.filter(({ task }) => {
+      const due = task?.dueAt ? new Date(task.dueAt) : null
+      return due !== null && due >= from && due < to
+    })
+  }
+
   get(id: string, signal?: AbortSignal): Promise<Memory> {
     return this.send({ method: 'GET', path: pathOf(id), signal, parse: memory })
   }
