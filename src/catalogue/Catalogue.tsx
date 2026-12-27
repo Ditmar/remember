@@ -12,6 +12,7 @@ import {
   DatePicker,
   type Destination,
   DetailChip,
+  SuggestionChip,
   EmptyState,
   ErrorState,
   Icon,
@@ -350,6 +351,30 @@ function Chips() {
   ] as const
   return (
     <>
+      <Section
+        title="Suggestion chip"
+        use="What the app guessed from the words of the person. It is applied only if they press it."
+      >
+        <Example name="A date that was written">
+          <SuggestionChip
+            icon="calendar"
+            label="Add the date: Tomorrow · 3:30 PM"
+            onPress={nothing}
+            dismissLabel="Do not add this date"
+            onDismiss={nothing}
+          />
+        </Example>
+        <Example name="Disabled, while saving">
+          <SuggestionChip
+            icon="calendar"
+            label="Add the date: Tomorrow, Mon, Dec 28"
+            onPress={nothing}
+            dismissLabel="Do not add this date"
+            onDismiss={nothing}
+            disabled
+          />
+        </Example>
+      </Section>
       <Section title="Detail chip" use="Details that people add by hand. The app never fills them in.">
         <Example name="Empty" row>
           {kinds.map(({ kind }) => (

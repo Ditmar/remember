@@ -164,6 +164,14 @@ Up to 4 per memory, taken with the camera or chosen from the gallery. They only 
 They need native code: make the development app, or the APK, again.
 
 ## Design system
+### Dates in the words
+
+When someone writes "mañana a las 3" or "next friday", the form offers that date under the text: *Add the date: Tomorrow · 3:00 PM*. Pressing it opens the calendar on that day, to confirm it or choose another, and the memory becomes pending with that date. It is never applied by itself, because the guess can be wrong ("en la mañana" is the morning, not tomorrow), and the text is never changed.
+
+- **On the phone**, without AI and without sending anything: [chrono-node](https://github.com/wanasit/chrono) in Spanish and English, with fixes of its own for Spanish in `src/domain/mentionedDate.ts` ("pasado mañana", "por la noche", "a las 3" in the afternoon, a day and its time apart).
+- **From when it was written:** "mañana" in a memory saved last week was a week ago, so editing it offers nothing unless its words change.
+- Only dates to come, and only in Spanish and English: other languages offer nothing.
+
 
 Open the **component catalogue** from Settings, or at `/catalogue`: every component in every state, with a switch for light, dark and system. It only exists in development.
 

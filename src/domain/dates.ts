@@ -41,6 +41,11 @@ export function datesIn({ locale, hour12 }: DateStyle, words: DayWords) {
   const shortWeekday = day({ weekday: 'short', month: 'short', day: 'numeric' })
   const longWeekday = day({ weekday: 'long', month: 'short', day: 'numeric' })
   const longDay = formatter({ weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
+  function dueDay(date: Date, now: Date): string {
+    if (isSameDay(date, now)) return words.today
+    if (isSameDay(date, addDays(now, 1))) return words.tomorrow
+    return capitalized(shortWeekday(date, now))
+  }
 
   return {
     formatTime,
@@ -60,11 +65,12 @@ export function datesIn({ locale, hour12 }: DateStyle, words: DayWords) {
       return capitalized(name)
     },
     /** When something has to be done: "Today · 2:30 PM" or "Thu, Nov 12 · 2:30 PM". */
-    formatDue(date: Date, now: Date): string {
-      let name = capitalized(shortWeekday(date, now))
-      if (isSameDay(date, now)) name = words.today
-      else if (isSameDay(date, addDays(now, 1))) name = words.tomorrow
-      return `${name} · ${formatTime(date)}`
+    formatDue: (date: Date, now: Date) => `${dueDay(date, now)} · ${formatTime(date)}`,
+    /** The same, without the time: "Tomorrow, Mon, Dec 28" or "Thu, Nov 12". */
+    formatDueDay(date: Date, now: Date): string {
+      const name = dueDay(date, now)
+      const weekday = shortWeekday(date, now)
+      return name === capitalized(weekday) ? name : `${name}, ${weekday}`
     },
   }
 }
