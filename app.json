@@ -7,8 +7,17 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F6F5FB",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/34bd454b-cfe6-4733-9350-f2ffae450d12"
+    },
     "ios": {
       "bundleIdentifier": "com.recuerda.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSSpeechRecognitionUsageDescription": "Recuerda turns what you say into text, so that you do not have to write it.",
         "NSMicrophoneUsageDescription": "Recuerda listens only while you use the microphone, to write what you say."

@@ -22,12 +22,41 @@ npm start
 
 It is Recuerda itself, with its own notifications and the microphone, and it loads the code from your computer. It has to be made again only when a library with native code is added.
 
-- **Android:** `npx eas-cli@latest build --profile development --platform android` makes it on the servers of Expo, with a free account, and gives a link to install it. With Android Studio, `npx expo run:android` makes it on your computer.
+- **Android:** `npm run build:android:dev` makes it on the servers of Expo, with a free account, and gives a link to install it. With Android Studio, `npx expo run:android` makes it on your computer.
 - **iPhone:** `npx expo run:ios` for the simulator (needs Xcode and CocoaPods). A real iPhone also needs an Apple account.
 
 To sign in while developing, use any email: the API prints the code in its terminal.
 
 In development the app looks for the API on the computer that serves it, so a phone finds it too. To use another one, copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_API_URL`. A published app needs it, with `https://`; without it, the app only shows that it is not set up.
+
+### The app to try out
+
+`npm run build:android` makes an APK that works on its own, with the API in production (the `preview` profile of `eas.json`), and gives a link to install it on any Android phone.
+
+`npm run build:ios` does the same for an iPhone. It needs a paid Apple Developer account, and each iPhone has to be added first with `npm run ios:device`; one that is added later needs a new build. `npm run build:ios:dev` makes the development app for an iPhone.
+
+### The app in the stores
+
+The `production` profile makes the app for the stores, with the API in production. Expo keeps the build numbers and adds one to each build; the version people see is `version` in `app.json`.
+
+- **iPhone:** `npm run store:ios` makes it and sends it to App Store Connect, where it reaches TestFlight.
+- **Android:** `npm run store:android` makes an `.aab`. Upload the first one by hand in the Google Play Console; after that, `npm run submit:android` sends the latest, with a Google service account key.
+
+### Staging and releases
+
+The `staging` profile makes **Recuerda Test**: another app beside Recuerda, with its own identifier (`com.recuerda.app.staging`), that talks to the staging API (`app.config.ts` changes `app.json` when `APP_VARIANT=staging`). `npm run staging:android` and `npm run staging:ios` make it from your computer.
+
+GitHub Actions has three workflows, run by hand from the Actions tab. Each one checks the code first.
+
+- **Release** asks EAS to make the app and ends in a few minutes: follow the build on expo.dev or in the Expo app. Choose `staging` or `production`, and Android, iOS or both. With **Send**, EAS sends a production build to the stores when it is ready.
+- **Release and wait** does the same, and waits until the build is ready to show the result.
+- **Hotfix** sends new JavaScript to the apps already installed, with EAS Update and without the stores: they get it when they open, and use it the next time. It only reaches builds with the same native code (`runtimeVersion` follows a fingerprint of it), so a change to `app.json` or to a library with native code needs a release. `npx eas-cli update:rollback` undoes it.
+
+They need:
+
+- `EXPO_TOKEN` in the secrets of the repository: an access token from expo.dev.
+- One build of each profile and phone from your computer, so that EAS keeps its credentials; the workflows cannot ask for them.
+- Optionally, a GitHub environment called `production` with reviewers, so that someone approves it.
 
 ## Check it
 
