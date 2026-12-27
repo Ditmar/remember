@@ -116,6 +116,7 @@ export const en = {
     safe: 'Your memory is safe.',
     loading: 'Loading your memory',
     savedOn: (date: string) => `Saved on ${date}`,
+    photo: (number: number, total: number) => `Photo ${number} of ${total}`,
     exact: 'Your words, exactly as you saved them.',
     markDone: 'Mark as done',
     markPending: 'Mark as pending again',
@@ -176,6 +177,27 @@ export const en = {
     pending: 'Mark as pending',
     pendingHelper: 'Turn it on for something you have to do. You can add a date.',
     details: 'Optional details',
+    photos: {
+      title: 'Photos',
+      take: 'Take a photo',
+      choose: 'Choose from your photos',
+      helper: (room: number) => `Optional. You can add ${plural(room, 'more photo', 'more photos')}.`,
+      label: (number: number, total: number) => `Photo ${number} of ${total}`,
+      full: (most: number) => `A memory can have up to ${most} photos`,
+      fullHelp: 'We added the first ones you chose.',
+      blocked: {
+        title: 'The camera is not allowed',
+        message: 'To take photos, allow the camera for Recuerda in the settings of your phone.',
+        action: 'Open settings',
+      },
+      failed: { title: 'We could not add the photo', message: 'Try again, or choose another one.' },
+      tooMany: 'This memory already has the most photos it can have. Remove one to add another.',
+      off: 'Photos are not available right now. Remove the new ones to save the rest.',
+      lost: (count: number) =>
+        count === 1
+          ? 'Saved, but one photo was no longer on this phone. Add it again.'
+          : `Saved, but ${count} photos were no longer on this phone. Add them again.`,
+    },
     detail: {
       person: { label: 'Person', placeholder: 'For example, Carlos' },
       place: { label: 'Place', placeholder: 'For example, the garage' },

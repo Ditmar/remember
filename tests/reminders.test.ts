@@ -7,6 +7,7 @@ const HOUR = 60 * 60 * 1000
 const inHours = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString()
 const memory = (id: string, dueAt: string | null, changes: Partial<Memory> = {}): Memory => ({
   id,
+  photos: [],
   text: `Memory ${id}`,
   person: null,
   place: null,

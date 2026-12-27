@@ -1,6 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Recuerda",
+    "NSCameraUsageDescription": "Recuerda usa la cámara solo para tomar las fotos que agregas a tus recuerdos.",
+    "NSPhotoLibraryUsageDescription": "Recuerda agrega a tus recuerdos las fotos que eliges.",
     "NSMicrophoneUsageDescription": "Recuerda escucha solo mientras usas el micrófono, para escribir lo que dices.",
     "NSSpeechRecognitionUsageDescription": "Recuerda convierte lo que dices en texto, para que no tengas que escribirlo."
   },

@@ -2,9 +2,13 @@ import { ApiError } from '@/domain/errors'
 import { isRecord } from './parse'
 
 export interface RequestOptions<T> {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   path: string
   body?: unknown
+  /** Sent as it is, in place of `body`. */
+  file?: { data: Uint8Array | Blob; type: string }
+  /** For what takes longer than usual, such as sending a photo. */
+  timeout?: number
   token?: string
   /** Of whoever asked, to cancel it. */
   signal?: AbortSignal | undefined
@@ -26,7 +30,7 @@ interface HttpConfig {
  * requests carry tokens and people's words.
  */
 export function createHttp({ baseUrl, timeout = 20_000 }: HttpConfig): Http {
-  return async function request({ method, path, body, token, signal, until, parse }) {
+  return async function request({ method, path, body, file, token, signal, until, parse, ...options }) {
     const cancelled = () => signal?.aborted === true || until?.aborted === true
     if (cancelled()) throw new Error('Cancelled')
     const controller = new AbortController()
@@ -35,7 +39,7 @@ export function createHttp({ baseUrl, timeout = 20_000 }: HttpConfig): Http {
     const timer = setTimeout(() => {
       timedOut = true
       cancel()
-    }, timeout)
+    }, options.timeout ?? timeout)
     signal?.addEventListener('abort', cancel)
     until?.addEventListener('abort', cancel)
 
@@ -48,9 +52,11 @@ export function createHttp({ baseUrl, timeout = 20_000 }: HttpConfig): Http {
         headers: {
           Accept: 'application/json',
           ...(body !== undefined && { 'Content-Type': 'application/json' }),
+          ...(file && { 'Content-Type': file.type }),
           ...(token && { Authorization: `Bearer ${token}` }),
         },
         ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(file && { body: file.data as BodyInit }),
       })
       text = await response.text()
     } catch (error) {

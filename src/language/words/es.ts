@@ -167,6 +167,7 @@ export const es: Words = {
     safe: 'Tu recuerdo está a salvo.',
     loading: 'Cargando tu recuerdo',
     savedOn: (date) => `Guardado el ${date}`,
+    photo: (number, total) => `Foto ${number} de ${total}`,
     exact: 'Tus palabras, tal como las guardaste.',
     markDone: 'Marcar como hecho',
     markPending: 'Marcar como pendiente otra vez',
@@ -226,6 +227,27 @@ export const es: Words = {
     pending: 'Marcar como pendiente',
     pendingHelper: 'Actívalo para algo que tienes que hacer. Puedes agregar una fecha.',
     details: 'Detalles opcionales',
+    photos: {
+      title: 'Fotos',
+      take: 'Tomar una foto',
+      choose: 'Elegir de tus fotos',
+      helper: (room) => `Opcional. Puedes agregar ${plural(room, 'foto más', 'fotos más')}.`,
+      label: (number, total) => `Foto ${number} de ${total}`,
+      full: (most) => `Un recuerdo puede tener hasta ${most} fotos`,
+      fullHelp: 'Agregamos las primeras que elegiste.',
+      blocked: {
+        title: 'La cámara no está permitida',
+        message: 'Para tomar fotos, permite la cámara para Recuerda en los ajustes de tu teléfono.',
+        action: 'Abrir ajustes',
+      },
+      failed: { title: 'No pudimos agregar la foto', message: 'Inténtalo de nuevo, o elige otra.' },
+      tooMany: 'Este recuerdo ya tiene todas las fotos que puede tener. Quita una para agregar otra.',
+      off: 'Las fotos no están disponibles ahora. Quita las nuevas para guardar lo demás.',
+      lost: (count) =>
+        count === 1
+          ? 'Guardado, pero una foto ya no estaba en este teléfono. Agrégala de nuevo.'
+          : `Guardado, pero ${count} fotos ya no estaban en este teléfono. Agrégalas de nuevo.`,
+    },
     detail: {
       person: { label: 'Persona', placeholder: 'Por ejemplo, Carlos' },
       place: { label: 'Lugar', placeholder: 'Por ejemplo, el garaje' },

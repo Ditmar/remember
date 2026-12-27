@@ -21,3 +21,7 @@ Object.assign(globalThis.expo.modules, {
 })
 
 jest.mock('expo-localization', () => jest.requireActual<typeof import('./fakeLocale')>('./fakeLocale').locale.module)
+
+jest.mock('expo-image-picker', () => jest.requireActual<typeof import('./fakePhotos')>('./fakePhotos').photoLibrary.picker)
+jest.mock('expo-image-manipulator', () => jest.requireActual<typeof import('./fakePhotos')>('./fakePhotos').photoLibrary.manipulator)
+jest.mock('expo-file-system', () => jest.requireActual<typeof import('./fakePhotos')>('./fakePhotos').photoLibrary.files)

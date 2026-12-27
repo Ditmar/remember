@@ -28,8 +28,11 @@ export function NewMemoryScreen() {
         if (form.changed) show({ tone: 'success', message: t.draftKept }, { onNextScreen: true })
         goBack()
       }}
-      onSaved={() => {
-        show({ tone: 'success', message: t.saved }, { onNextScreen: true })
+      onSaved={(_, lost) => {
+        show(
+          lost > 0 ? { tone: 'warning', message: t.photos.lost(lost) } : { tone: 'success', message: t.saved },
+          { onNextScreen: true },
+        )
         router.dismissTo('/')
       }}
     >

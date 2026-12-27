@@ -10,8 +10,17 @@ export interface Draft {
   item: string
   pending: boolean
   dueAt: string | null
+  /** The saved ones and the new ones, in order. */
+  photos: DraftPhoto[]
   /** Only when editing: the memory as it was when the person started. */
   original: Memory | null
+}
+
+export interface DraftPhoto {
+  /** Made once in the app, so that sending it again never adds it twice. */
+  id: string
+  /** Where to see it: on the device while it is new, the API once it is saved. */
+  uri: string
 }
 
 export type DraftErrors = Partial<Record<DetailName | 'text' | 'dueAt', string>>
@@ -26,7 +35,7 @@ export interface DraftWords {
 const limits = { text: 4000, detail: 120 }
 
 export function emptyDraft(id: string): Draft {
-  return { id, text: '', person: '', place: '', item: '', pending: false, dueAt: null, original: null }
+  return { id, text: '', person: '', place: '', item: '', pending: false, dueAt: null, photos: [], original: null }
 }
 
 export function draftOf(memory: Memory): Draft {
@@ -38,8 +47,30 @@ export function draftOf(memory: Memory): Draft {
     item: memory.item ?? '',
     pending: memory.task !== null,
     dueAt: memory.task?.dueAt ?? null,
+    photos: memory.photos.map(({ id, url }) => ({ id, uri: url })),
     original: memory,
   }
+}
+
+/** What has to be sent: the photos that were added, and the ids of those that were removed. */
+export function photoChanges({ photos, original }: Draft): { added: DraftPhoto[]; removed: string[] } {
+  const saved = original?.photos ?? []
+  const kept = new Set(photos.map(({ id }) => id))
+  return {
+    added: photos.filter(({ id }) => !saved.some((photo) => photo.id === id)),
+    removed: saved.filter(({ id }) => !kept.has(id)).map(({ id }) => id),
+  }
+}
+
+export const hasPhotoChanges = (draft: Draft) => {
+  const { added, removed } = photoChanges(draft)
+  return added.length > 0 || removed.length > 0
+}
+
+/** Drafts kept by an app from before photos. */
+export function withPhotos(draft: Draft): Draft {
+  const original = draft.original && { ...draft.original, photos: draft.original.photos ?? [] }
+  return { ...draft, photos: draft.photos ?? original?.photos.map(({ id, url }) => ({ id, uri: url })) ?? [], original }
 }
 
 export function contentOfDraft(draft: Draft): MemoryContent {
@@ -53,8 +84,8 @@ export function contentOfDraft(draft: Draft): MemoryContent {
   }
 }
 
-export function isEmptyDraft({ text, person, place, item, pending }: Draft): boolean {
-  return `${text}${person}${place}${item}`.trim() === '' && !pending
+export function isEmptyDraft({ text, person, place, item, pending, photos }: Draft): boolean {
+  return `${text}${person}${place}${item}`.trim() === '' && !pending && photos.length === 0
 }
 
 export function checkDraft(draft: Draft, now: Date, words: DraftWords): DraftErrors {

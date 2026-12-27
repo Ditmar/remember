@@ -15,6 +15,7 @@ const everyDay = Array.from({ length: 731 }, (_, index) => new Date(2026, 0, 1 +
 
 const memory = (changes: Partial<Memory>): Memory => ({
   id: String(Math.random()),
+  photos: [],
   text: 'Return the book',
   person: null,
   place: null,

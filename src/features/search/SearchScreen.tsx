@@ -126,7 +126,7 @@ function Results({ question, onCancel }: { question: string; onCancel: () => voi
           <Text variant="label" color="muted" role="status" aria-live="polite">
             {t.related(results.length)}
           </Text>
-          {results.map(({ memory: { id, text, createdAt }, highlights }, index) => (
+          {results.map(({ memory: { id, text, photos, createdAt }, highlights }, index) => (
             <SearchResultCard
               key={id}
               bestMatch={index === 0}
@@ -134,6 +134,7 @@ function Results({ question, onCancel }: { question: string; onCancel: () => voi
               highlights={highlights}
               savedOn={dates.formatDay(new Date(createdAt), now)}
               savedTime={dates.formatTime(new Date(createdAt))}
+              {...(photos[0] && { photo: { uri: photos[0].url } })}
               onPress={() => router.push({ pathname: '/memory/[id]', params: { id } })}
             />
           ))}

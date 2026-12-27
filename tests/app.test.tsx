@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store'
 import { FakeApi } from './fakeApi'
 import { locale } from './fakeLocale'
 import { phone } from './fakePhone'
+import { photoLibrary } from './fakePhotos'
 import { speech } from './fakeSpeech'
 
 const ANA = 'ana@example.com'
@@ -18,6 +19,7 @@ beforeEach(async () => {
   globalThis.fetch = api.fetch as unknown as typeof fetch
   phone.reset()
   speech.reset()
+  photoLibrary.reset()
   locale.reset()
   await AsyncStorage.clear()
   await SecureStore.deleteItemAsync('recuerda.session.v1')
@@ -549,6 +551,118 @@ describe('reminders', () => {
     await user.press(await settings())
     expect(await button('Your phone is blocking reminders')).toBeOnTheScreen()
     expect(phone.asked).toBe(1)
+  })
+})
+
+describe('photos', () => {
+  const photo = (number: number, total: number) => screen.findAllByLabelText(new RegExp(`^Photo \\d of ${total}$`)).then((all) => all[number - 1])
+  const sent = () =>
+    api.callsTo('PUT', /\/photos\//).map(({ file }) => new TextDecoder().decode(file?.data as Uint8Array))
+  const startWriting = async (text = 'The car is on level 3') => {
+    await openSignedIn()
+    await press('Save a memory')
+    await write('Your memory · required', text)
+  }
+
+  it('adds the ones taken and chosen, smaller, and sends them with the memory', async () => {
+    photoLibrary.state.taken = 'file:///camera/1.jpg'
+    photoLibrary.state.chosen = ['file:///gallery/a.heic', 'file:///gallery/b.jpg']
+    await startWriting()
+    await press('Take a photo')
+    await press('Choose from your photos')
+    expect(photoLibrary.state.limits).toEqual([3])
+    expect(await screen.findAllByLabelText(/^Photo \d of 3$/)).toHaveLength(3)
+    expect(photoLibrary.state.resized).toEqual([{ width: 1600 }, { width: 1600 }, { width: 1600 }])
+    await press('Remove Photo 2 of 3')
+    await photo(2, 2)
+    expect(api.callsTo('PUT', /\/photos\//)).toHaveLength(0)
+
+    await press('Save memory')
+    expect(await screen.findByText('Memory saved. You can find it now.')).toBeOnTheScreen()
+    expect(sent()).toEqual([photoLibrary.saved('file:///camera/1.jpg'), photoLibrary.saved('file:///gallery/b.jpg')])
+    expect(api.callsTo('PUT', /\/photos\//).every(({ file }) => file?.type === 'image/jpeg')).toBe(true)
+    await press(/The car is on level 3.*With photo/)
+    expect(await screen.findAllByLabelText(/^Photo \d of 2$/)).toHaveLength(2)
+  })
+
+  it('removes a saved one when the changes are saved, and not before', async () => {
+    const memory = api.add(ANA, {
+      text: 'The car is on level 3',
+      photos: [
+        { id: 'photo-1', url: 'https://photos.test/photo-1' },
+        { id: 'photo-2', url: 'https://photos.test/photo-2' },
+      ],
+    })
+    await openSignedIn()
+    await press(/The car is on level 3/)
+    await press('Edit memory')
+    await press('Remove Photo 1 of 2')
+    expect(api.callsTo('DELETE', /\/photos\//)).toHaveLength(0)
+    await press('Save changes')
+    expect(await screen.findByText('Changes saved.')).toBeOnTheScreen()
+    expect(api.callsTo('DELETE', /\/photos\//).map(({ path }) => path)).toEqual([`/memories/${memory.id}/photos/photo-1`])
+    expect(api.callsTo('PATCH', /^\/memories/)).toHaveLength(0)
+    expect(api.memories.get(memory.id)?.photos.map(({ id }) => id)).toEqual(['photo-2'])
+    expect(await screen.findAllByLabelText(/^Photo 1 of 1$/)).toHaveLength(1)
+  })
+
+  it('sends them again with the same ids when the connection fails', async () => {
+    photoLibrary.state.taken = 'file:///camera/1.jpg'
+    await startWriting()
+    await press('Take a photo')
+    await photo(1, 1)
+    api.before = ({ method }) => (method === 'PUT' ? Promise.reject(new TypeError('Network request failed')) : undefined)
+    await press('Save memory')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Your text is still here/)
+    api.before = () => {}
+    await press('Save memory')
+    expect(await screen.findByText('Memory saved. You can find it now.')).toBeOnTheScreen()
+    const paths = api.callsTo('PUT', /\/photos\//).map(({ path }) => path)
+    expect(paths).toHaveLength(2)
+    expect(new Set(paths).size).toBe(1)
+    expect([...api.memories.values()].map(({ photos }) => photos.length)).toEqual([1])
+  })
+
+  it('adds no more than a memory can have', async () => {
+    photoLibrary.state.chosen = ['a', 'b', 'c', 'd', 'e'].map((name) => `file:///gallery/${name}.jpg`)
+    await startWriting()
+    await press('Choose from your photos')
+    expect(await screen.findByText('A memory can have up to 4 photos')).toBeOnTheScreen()
+    expect(await screen.findAllByLabelText(/^Photo \d of 4$/)).toHaveLength(4)
+    expect(screen.queryByRole('button', { name: 'Take a photo' })).toBeNull()
+  })
+
+  it('explains what to do when the camera is not allowed', async () => {
+    photoLibrary.state.cameraAllowed = false
+    await startWriting()
+    await press('Take a photo')
+    expect(await screen.findByText('The camera is not allowed')).toBeOnTheScreen()
+    expect(await button('Open settings')).toBeOnTheScreen()
+  })
+
+  it('says so when a photo of an old draft is no longer on the phone', async () => {
+    photoLibrary.state.taken = 'file:///camera/1.jpg'
+    await startWriting()
+    await press('Take a photo')
+    await photo(1, 1)
+    photoLibrary.state.cleared.add(photoLibrary.saved('file:///camera/1.jpg'))
+    await press('Save memory')
+    expect(await screen.findByText('Saved, but one photo was no longer on this phone. Add it again.')).toBeOnTheScreen()
+    expect(api.callsTo('PUT', /\/photos\//)).toHaveLength(0)
+  })
+
+  it('is not offered when the API cannot keep them, but saved ones can be removed', async () => {
+    api.flags.photos = false
+    api.add(ANA, { text: 'The car is on level 3', photos: [{ id: 'photo-1', url: 'https://photos.test/photo-1' }] })
+    await openSignedIn()
+    await press('Save a memory')
+    await screen.findByLabelText('Your memory · required')
+    expect(screen.queryByRole('button', { name: 'Take a photo' })).toBeNull()
+    await press('Back')
+    await press(/The car is on level 3/)
+    await press('Edit memory')
+    expect(await button('Remove Photo 1 of 1')).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Take a photo' })).toBeNull()
   })
 })
 

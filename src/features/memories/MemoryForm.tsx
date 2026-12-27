@@ -6,6 +6,7 @@ import { AppHeader, Button, Notice, SettingRow, Text, TextArea } from '@/design-
 import { checkDraft, type Draft, type DraftErrors, draftOf } from '@/domain/draft'
 import { ApiError, explain, hasCode } from '@/domain/errors'
 import { type Memory, taskStatus } from '@/domain/memory'
+import type { Texts } from '@/language/texts'
 import { AppScreen } from '@/ui/AppScreen'
 import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
@@ -14,6 +15,7 @@ import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
 import { DetailFields } from './DetailFields'
 import { DueFields } from './DueFields'
+import { PhotoFields } from './PhotoFields'
 import { rememberChange } from './queries'
 import { onTopOf, saveDraft } from './saveDraft'
 import type { useDraft } from './useDraft'
@@ -26,13 +28,14 @@ interface MemoryFormProps {
   children?: ReactNode
   autoFocus?: boolean
   onBack: () => void
-  onSaved: (memory: Memory) => void
+  /** `lost`: new photos that could not be sent, because they were no longer on the device. */
+  onSaved: (memory: Memory, lost: number) => void
 }
 
 type Problem = { kind: 'failed'; message: string } | { kind: 'conflict'; latest: Memory } | { kind: 'deleted' }
 
 export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, onBack, onSaved }: MemoryFormProps) {
-  const { memories, reminders } = useServices()
+  const { memories, reminders, photos } = useServices()
   const { form: t, errors: errorWords, dates } = useTexts()
   const client = useQueryClient()
   const now = useNow()
@@ -80,17 +83,19 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
     reject({})
     setSaving(true)
     try {
-      const result = await saveDraft(memories, current)
+      const result = await saveDraft(memories, current, photos.read)
       if ('conflict' in result) return setProblem({ kind: 'conflict', latest: result.conflict })
       form.forget()
       await rememberChange(client, result.saved)
-      if (onScreen.current) onSaved(result.saved)
+      if (onScreen.current) onSaved(result.saved, result.lost)
       // The best moment to ask: it is clear what it is for.
       if (isToCome(result.saved)) void reminders.ask()
     } catch (error) {
       // If the session ended, the draft waits until the person signs in again.
       if (!(error instanceof ApiError) || hasCode(error, 'unauthenticated')) return
       if (hasCode(error, 'not_found')) return setProblem({ kind: 'deleted' })
+      const photoProblem = photoMessage(error, t.photos)
+      if (photoProblem) return setProblem({ kind: 'failed', message: photoProblem })
       const fields = errorsOf(error, errorWords.rejected)
       if (fields) reject(fields)
       else setProblem({ kind: 'failed', message: explain(error, errorWords) })
@@ -181,6 +186,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         disabled={saving}
         refs={{ person, place, item }}
       />
+      <PhotoFields photos={draft.photos} onChange={(photos) => change({ photos })} disabled={saving} />
       <SettingRow
         title={t.pending}
         helper={t.pendingHelper}
@@ -220,6 +226,14 @@ function errorsOf({ fields }: ApiError, say: (message: string) => string): Draft
     message === undefined ? [] : [[name, say(message)]],
   )
   return known.length > 0 ? Object.fromEntries(known) : null
+}
+
+/** The API explains these in English, and only the app knows what to do. */
+function photoMessage(error: ApiError, words: Texts['form']['photos']): string | null {
+  if (hasCode(error, 'too_many_photos')) return words.tooMany
+  if (hasCode(error, 'feature_off')) return words.off
+  if (hasCode(error, 'too_large', 'invalid_photo')) return words.failed.message
+  return null
 }
 
 const isToCome = ({ task }: Memory) =>

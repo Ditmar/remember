@@ -1,4 +1,4 @@
-import { type Draft, isEmptyDraft } from '@/domain/draft'
+import { type Draft, isEmptyDraft, withPhotos } from '@/domain/draft'
 import type { KeptData } from '@/session/session'
 import type { Storage } from './storage'
 
@@ -24,7 +24,7 @@ export class Drafts implements KeptData {
     if (this.owner === owner) return
     const saved = await this.read()
     this.owner = owner
-    this.drafts = saved?.owner === owner ? saved.drafts : {}
+    this.drafts = saved?.owner === owner ? Object.fromEntries(Object.entries(saved.drafts).map(([key, draft]) => [key, withPhotos(draft)])) : {}
     if (saved && saved.owner !== owner) await this.save()
   }
 

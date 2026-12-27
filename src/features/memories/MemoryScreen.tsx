@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { AppHeader, Button, ConfirmationDialog, DetailChip, makeStyles, Notice, Text } from '@/design-system'
+import { AppHeader, Button, ConfirmationDialog, DetailChip, makeStyles, Notice, PhotoThumbnail, Text } from '@/design-system'
 import { ApiError, explain, hasCode } from '@/domain/errors'
 import { detailNames, type Memory, taskStatus } from '@/domain/memory'
 import { AppScreen } from '@/ui/AppScreen'
@@ -29,7 +29,7 @@ function Details({ memory }: { memory: Memory }) {
   const goBack = useGoBack('/memories')
   const { setCompleted, changing } = useCompletion({ announce: false })
   const { memory: t, dates } = useTexts()
-  const { id, text, task, createdAt } = memory
+  const { id, text, task, photos, createdAt } = memory
   const details = detailNames.filter((name) => memory[name])
   return (
     <AppScreen
@@ -61,6 +61,14 @@ function Details({ memory }: { memory: Memory }) {
           {text}
         </Text>
       </View>
+      {photos.map((photo, index) => (
+        <PhotoThumbnail
+          key={photo.id}
+          source={{ uri: photo.url }}
+          label={t.photo(index + 1, photos.length)}
+          style={styles.photo}
+        />
+      ))}
       {details.length > 0 && (
         <View style={styles.details}>
           {details.map((name) => (
@@ -151,4 +159,5 @@ const useStyles = makeStyles(({ colors, spacing, radii, elevation }) => ({
     ...elevation.subtle,
   },
   details: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[8] },
+  photo: { height: 260 },
 }))

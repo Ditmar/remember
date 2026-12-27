@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { contentOfDraft, type Draft, isEmptyDraft } from '@/domain/draft'
+import { contentOfDraft, type Draft, hasPhotoChanges, isEmptyDraft } from '@/domain/draft'
 import { changesBetween, contentOf, hasChanges } from '@/domain/memory'
 import type { DraftKey } from '@/storage/drafts'
 import { useServices } from '@/ui/ServicesProvider'
@@ -35,4 +35,4 @@ export function useDraft(key: DraftKey, start: () => Draft) {
 export const isChanged = (draft: Draft): boolean =>
   draft.original === null
     ? !isEmptyDraft(draft)
-    : hasChanges(changesBetween(contentOf(draft.original), contentOfDraft(draft)))
+    : hasChanges(changesBetween(contentOf(draft.original), contentOfDraft(draft))) || hasPhotoChanges(draft)

@@ -5,6 +5,7 @@ import { createHttp } from './api/http'
 import { MemoriesApi } from './api/memories'
 import { Flags } from './flags/flags'
 import { Language } from './language/language'
+import { photos } from './photos/photos'
 import { phone } from './reminders/phone'
 import { Reminders } from './reminders/reminders'
 import { Session } from './session/session'
@@ -44,6 +45,7 @@ export function createServices(baseUrl: string) {
     reminders,
     language,
     voice: new Voice(recognizer, language),
+    photos,
     memories: new MemoriesApi(session.send, language.code),
     theme: {
       async get(): Promise<ThemePreference> {

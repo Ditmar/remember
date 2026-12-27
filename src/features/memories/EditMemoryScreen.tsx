@@ -42,8 +42,11 @@ function EditForm({ memory }: { memory: Memory }) {
         }
         goBack()
       }}
-      onSaved={(saved) => {
-        show({ tone: 'success', message: t.changesSaved }, { onNextScreen: true })
+      onSaved={(saved, lost) => {
+        show(
+          lost > 0 ? { tone: 'warning', message: t.photos.lost(lost) } : { tone: 'success', message: t.changesSaved },
+          { onNextScreen: true },
+        )
         // After a deletion on another device, it is a new memory.
         if (saved.id === memory.id) goBack()
         else router.dismissTo('/')

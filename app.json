@@ -53,6 +53,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Recuerda adds the photos you choose to your memories.",
+          "cameraPermission": "Recuerda uses the camera only to take the photos you add to your memories.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-localization",
         {
           "supportedLocales": ["en", "es"]

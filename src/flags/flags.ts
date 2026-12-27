@@ -10,6 +10,8 @@ import type { Storage } from '@/storage/storage'
 const defaults = {
   /** Signing in needs a code sent by email. */
   emailVerification: true,
+  /** Photos can be added to memories. Off until the API says it can keep them. */
+  photos: false,
 }
 
 export type Flag = keyof typeof defaults

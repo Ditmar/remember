@@ -98,6 +98,21 @@ export class MemoriesApi {
     return this.send({ method: 'POST', path: `${pathOf(id)}/${completed ? 'complete' : 'reopen'}`, parse: memory })
   }
 
+  /** It can be sent again with the same `photoId`: it is not added twice. */
+  addPhoto(id: string, photoId: string, data: Uint8Array): Promise<void> {
+    return this.send({
+      method: 'PUT',
+      path: photoPath(id, photoId),
+      file: { data, type: 'image/jpeg' },
+      timeout: 60_000,
+      parse: () => undefined,
+    })
+  }
+
+  removePhoto(id: string, photoId: string): Promise<void> {
+    return this.send({ method: 'DELETE', path: photoPath(id, photoId), parse: () => undefined })
+  }
+
   remove(id: string): Promise<void> {
     return this.send({ method: 'DELETE', path: pathOf(id), parse: () => undefined })
   }
@@ -129,3 +144,4 @@ export class MemoriesApi {
 }
 
 const pathOf = (id: string) => `/memories/${encodeURIComponent(id)}`
+const photoPath = (id: string, photoId: string) => `${pathOf(id)}/photos/${encodeURIComponent(photoId)}`
