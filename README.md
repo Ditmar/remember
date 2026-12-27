@@ -50,6 +50,7 @@ GitHub Actions has three workflows, run by hand from the Actions tab. Each one c
 
 - **Release** asks EAS to make the app and ends in a few minutes: follow the build on expo.dev or in the Expo app. Choose `staging` or `production`, and Android, iOS or both. With **Send**, EAS sends a production build to the stores when it is ready.
 - **Release and wait** does the same, and waits until the build is ready to show the result.
+- Both can raise the version people see with **bump** (`patch` 0.1.0 → 0.1.1, `minor` → 0.2.0, `major` → 1.0.0): `.github/scripts/version.mjs` writes it in `app.json`, `package.json` and `package-lock.json`, the workflow commits it with the tag `v0.2.0` and builds that commit. A version made for staging is a pre-release on GitHub, and the latest release once it goes to production: try it on staging with a bump, then release it to production with `none`. The build number is EAS's, which adds one to every build.
 - **Hotfix** sends new JavaScript to the apps already installed, with EAS Update and without the stores: they get it when they open, and use it the next time. It only reaches builds with the same native code (`runtimeVersion` follows a fingerprint of it), so a change to `app.json` or to a library with native code needs a release. `npx eas-cli update:rollback` undoes it.
 
 They need:
@@ -163,7 +164,6 @@ Up to 4 per memory, taken with the camera or chosen from the gallery. They only 
 
 They need native code: make the development app, or the APK, again.
 
-## Design system
 ### Dates in the words
 
 When someone writes "mañana a las 3" or "next friday", the form offers that date under the text: *Add the date: Tomorrow · 3:00 PM*. Pressing it opens the calendar on that day, to confirm it or choose another, and the memory becomes pending with that date. It is never applied by itself, because the guess can be wrong ("en la mañana" is the morning, not tomorrow), and the text is never changed.
@@ -172,6 +172,7 @@ When someone writes "mañana a las 3" or "next friday", the form offers that dat
 - **From when it was written:** "mañana" in a memory saved last week was a week ago, so editing it offers nothing unless its words change.
 - Only dates to come, and only in Spanish and English: other languages offer nothing.
 
+## Design system
 
 Open the **component catalogue** from Settings, or at `/catalogue`: every component in every state, with a switch for light, dark and system. It only exists in development.
 

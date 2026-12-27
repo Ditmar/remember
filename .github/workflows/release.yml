@@ -9,6 +9,11 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+      bump:
+        description: 'New version: patch 0.1.0 → 0.1.1, minor → 0.2.0, major → 1.0.0. none keeps it.'
+        type: choice
+        options: [none, patch, minor, major]
+        default: none
       android:
         description: Android
         type: boolean
@@ -27,13 +32,15 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  # To save the new version and its tag, and to note the release.
+  contents: write
 
 jobs:
   release:
     uses: ./.github/workflows/_build.yml
     with:
       environment: ${{ inputs.environment }}
+      bump: ${{ inputs.bump }}
       android: ${{ inputs.android }}
       ios: ${{ inputs.ios }}
       submit: ${{ inputs.submit }}
