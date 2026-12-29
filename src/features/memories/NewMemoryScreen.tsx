@@ -9,7 +9,8 @@ import { useGoBack } from '@/ui/useGoBack'
 import { FormTitle, MemoryForm } from './MemoryForm'
 import { useDraft } from './useDraft'
 
-export function NewMemoryScreen() {
+/** `add`: what it starts with, when it is opened from its button. */
+export function NewMemoryScreen({ add }: { add?: 'photo' | 'date' | undefined }) {
   const router = useRouter()
   const goBack = useGoBack()
   const { show } = useSnackbar()
@@ -23,7 +24,8 @@ export function NewMemoryScreen() {
       title={t.newTitle}
       saveLabel={t.save}
       form={form}
-      autoFocus
+      autoFocus={!add}
+      add={copy === 0 ? add : undefined}
       onBack={() => {
         if (form.changed) show({ tone: 'success', message: t.draftKept }, { onNextScreen: true })
         goBack()

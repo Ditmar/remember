@@ -141,7 +141,7 @@ describe('in the language of the phone', () => {
       code: 'Código de acceso',
       home: /Qué quieres recordar/,
     })
-    await press('Ajustes')
+    await press('Preferencias')
     await user.press(await screen.findByRole('radio', { name: 'English' }))
     expect(await heading('Settings')).toBeOnTheScreen()
     await press('Back')
@@ -365,9 +365,15 @@ describe('editing', () => {
 })
 
 describe('what is pending', () => {
+  const openPending = async () => {
+    await openSignedIn()
+    await user.press(await screen.findByRole('tab', { name: 'Memories' }))
+    await user.press(await screen.findByRole('radio', { name: 'Pending' }))
+  }
+
   it('is marked as done, and undone', async () => {
     const memory = api.add(ANA, { text: 'Return the book', task: { dueAt: inDays(-1), completedAt: null } })
-    await openSignedIn()
+    await openPending()
     await user.press(await screen.findByRole('checkbox', { name: 'Done: Return the book' }))
     await screen.findByText('Done. It is no longer pending.')
     await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull())
@@ -380,7 +386,7 @@ describe('what is pending', () => {
 
   it('goes back to how it was if it cannot be changed', async () => {
     api.add(ANA, { text: 'Return the book', task: { dueAt: inDays(-1), completedAt: null } })
-    await openSignedIn()
+    await openPending()
     const checkbox = await screen.findByRole('checkbox', { name: 'Done: Return the book' })
     api.online = false
     await user.press(checkbox)
@@ -398,6 +404,64 @@ describe('what is pending', () => {
     expect(await screen.findByText('3 things to do')).toBeOnTheScreen()
     for (const title of ['Overdue', 'Upcoming', 'No date']) expect(screen.getByRole('heading', { name: title })).toBeOnTheScreen()
     expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull()
+  })
+
+  it('is summed up at the start, today first', async () => {
+    const now = new Date()
+    const tonight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString()
+    api.add(ANA, { text: 'Return the book', task: { dueAt: inDays(-5), completedAt: null } })
+    api.add(ANA, { text: 'Pick up my papers', task: { dueAt: tonight, completedAt: null } })
+    api.add(ANA, { text: 'Pick up my suit', task: { dueAt: inDays(5), completedAt: null } })
+    await openSignedIn()
+    expect(await screen.findByText('1 for today')).toBeOnTheScreen()
+    expect(screen.getByText('1 overdue')).toBeOnTheScreen()
+    const due = screen.getAllByRole('button', { name: /(Pending|Overdue)/ }).map((card) => card.props['aria-label'] ?? card.props.accessibilityLabel)
+    expect(due).toEqual([expect.stringMatching(/^Pick up my papers/), expect.stringMatching(/^Return the book/)])
+  })
+
+  it('says so at the start when there is nothing for today', async () => {
+    api.add(ANA, { text: 'I lent my ladder' })
+    await openSignedIn()
+    expect(await screen.findByText('All done')).toBeOnTheScreen()
+  })
+
+  it('can be seen in a calendar, one day at a time', async () => {
+    const now = new Date()
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 15, 14, 30)
+    const name = (date: Date) => date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+    api.add(ANA, { text: 'Ask for a quote', task: { dueAt: null, completedAt: null } })
+    const suit = api.add(ANA, { text: 'Pick up my suit', task: { dueAt: next.toISOString(), completedAt: null } })
+    await openPending()
+    await user.press(await screen.findByRole('radio', { name: 'Calendar' }))
+    // It starts today, and what has no date is always there.
+    expect(await screen.findByText('Nothing to do that day.')).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: `${name(now)}. Today` })).toBeChecked()
+    expect(await button(/^Ask for a quote/)).toBeOnTheScreen()
+    expect(screen.queryByText('Pick up my suit')).toBeNull()
+
+    // Another month opens on its first day with something.
+    await press('Next month')
+    expect(screen.getByRole('radio', { name: `${name(next)}. Upcoming` })).toBeChecked()
+    expect(screen.getByText('1 with a date')).toBeOnTheScreen()
+    expect(screen.getByText('1 pending')).toBeOnTheScreen()
+    await user.press(await screen.findByRole('checkbox', { name: 'Done: Pick up my suit' }))
+    expect(await screen.findByText('Nothing to do that day.')).toBeOnTheScreen()
+    expect(api.memories.get(suit.id)?.task?.completedAt).toBeTruthy()
+
+    await press('Previous month')
+    expect(screen.getByRole('radio', { name: `${name(now)}. Today` })).toBeChecked()
+    await user.press(screen.getByRole('radio', { name: 'List' }))
+    expect(await heading('No date')).toBeOnTheScreen()
+  })
+
+  it('has every day in the calendar, however many there are', async () => {
+    const now = new Date()
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 15, 14, 30).toISOString()
+    for (let number = 1; number <= 40; number++) api.add(ANA, { text: `Task ${number}`, task: { dueAt: next, completedAt: null } })
+    await openPending()
+    await user.press(await screen.findByRole('radio', { name: 'Calendar' }))
+    await press('Next month')
+    expect(await screen.findByText('40 with a date')).toBeOnTheScreen()
   })
 })
 
@@ -568,7 +632,9 @@ describe('photos', () => {
     photoLibrary.state.taken = 'file:///camera/1.jpg'
     photoLibrary.state.chosen = ['file:///gallery/a.heic', 'file:///gallery/b.jpg']
     await startWriting()
+    await press('Add photo')
     await press('Take a photo')
+    await press('Add photo')
     await press('Choose from your photos')
     expect(photoLibrary.state.limits).toEqual([3])
     expect(await screen.findAllByLabelText(/^Photo \d of 3$/)).toHaveLength(3)
@@ -583,6 +649,14 @@ describe('photos', () => {
     expect(api.callsTo('PUT', /\/photos\//).every(({ file }) => file?.type === 'image/jpeg')).toBe(true)
     await press(/The car is on level 3.*With photo/)
     expect(await screen.findAllByLabelText(/^Photo \d of 2$/)).toHaveLength(2)
+  })
+
+  it('can start from its button at the start', async () => {
+    photoLibrary.state.taken = 'file:///camera/1.jpg'
+    await openSignedIn()
+    await press('New memory with a photo')
+    await press('Take a photo')
+    expect(await photo(1, 1)).toBeOnTheScreen()
   })
 
   it('removes a saved one when the changes are saved, and not before', async () => {
@@ -609,6 +683,7 @@ describe('photos', () => {
   it('sends them again with the same ids when the connection fails', async () => {
     photoLibrary.state.taken = 'file:///camera/1.jpg'
     await startWriting()
+    await press('Add photo')
     await press('Take a photo')
     await photo(1, 1)
     api.before = ({ method }) => (method === 'PUT' ? Promise.reject(new TypeError('Network request failed')) : undefined)
@@ -626,15 +701,17 @@ describe('photos', () => {
   it('adds no more than a memory can have', async () => {
     photoLibrary.state.chosen = ['a', 'b', 'c', 'd', 'e'].map((name) => `file:///gallery/${name}.jpg`)
     await startWriting()
+    await press('Add photo')
     await press('Choose from your photos')
     expect(await screen.findByText('A memory can have up to 4 photos')).toBeOnTheScreen()
     expect(await screen.findAllByLabelText(/^Photo \d of 4$/)).toHaveLength(4)
-    expect(screen.queryByRole('button', { name: 'Take a photo' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Add photo|Take a photo)$/ })).toBeNull()
   })
 
   it('explains what to do when the camera is not allowed', async () => {
     photoLibrary.state.cameraAllowed = false
     await startWriting()
+    await press('Add photo')
     await press('Take a photo')
     expect(await screen.findByText('The camera is not allowed')).toBeOnTheScreen()
     expect(await button('Open settings')).toBeOnTheScreen()
@@ -643,6 +720,7 @@ describe('photos', () => {
   it('says so when a photo of an old draft is no longer on the phone', async () => {
     photoLibrary.state.taken = 'file:///camera/1.jpg'
     await startWriting()
+    await press('Add photo')
     await press('Take a photo')
     await photo(1, 1)
     photoLibrary.state.cleared.add(photoLibrary.saved('file:///camera/1.jpg'))
@@ -657,13 +735,42 @@ describe('photos', () => {
     await openSignedIn()
     await press('Save a memory')
     await screen.findByLabelText('Your memory · required')
-    expect(screen.queryByRole('button', { name: 'Take a photo' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Add photo|Take a photo)$/ })).toBeNull()
     await press('Back')
     await press(/The car is on level 3/)
     await press('Edit memory')
     expect(await button('Remove Photo 1 of 1')).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Take a photo' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Add photo|Take a photo)$/ })).toBeNull()
   })
+})
+
+it('starts a memory with a date from its button at the start', async () => {
+  await openSignedIn()
+  await press('New memory with a date')
+  await press('Next month')
+  await user.press((await screen.findAllByRole('radio')).at(-1)!)
+  await press('Use this date')
+  expect(await screen.findByRole('switch', { name: 'Mark as pending' })).toBeChecked()
+  await write('Your memory · required', 'Return the book')
+  await press('Save memory')
+  await screen.findByText('Memory saved. You can find it now.')
+  expect([...api.memories.values()][0]?.task?.dueAt).toBeTruthy()
+})
+
+it('offers a photo, a person and a place, and keeps the item of an older memory', async () => {
+  const memory = api.add(ANA, { text: 'I lent my ladder', item: 'Ladder' })
+  await openSignedIn()
+  await press('Save a memory')
+  for (const name of ['Add photo', 'Add person', 'Add place']) expect(await button(name)).toBeOnTheScreen()
+  expect(screen.queryByRole('button', { name: 'Add item' })).toBeNull()
+  await press('Back')
+  await press(/I lent my ladder/)
+  await press('Edit memory')
+  expect(await screen.findByLabelText('Item')).toHaveDisplayValue('Ladder')
+  await replace('Item', 'Old ladder')
+  await press('Save changes')
+  await screen.findByText('Changes saved.')
+  expect(api.memories.get(memory.id)?.item).toBe('Old ladder')
 })
 
 describe('a date in the words', () => {

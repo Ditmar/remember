@@ -1,5 +1,5 @@
 import { addDays, atTime, datesIn, isSameDay, withDay } from '@/domain/dates'
-import { dueGroup, groupByDay, groupByDue } from '@/domain/lists'
+import { dueGroup, groupByDay, groupByDue, isDueOn, markDays } from '@/domain/lists'
 import type { Memory } from '@/domain/memory'
 import { en } from '@/language/words/en'
 import { es } from '@/language/words/es'
@@ -55,6 +55,21 @@ describe(`in ${zone}`, () => {
       const moved = withDay(new Date(2026, 5, 15, 14, 30), day, now)
       expect([isSameDay(moved, day), moved.getHours(), moved.getMinutes()]).toEqual([true, 14, 30])
     }
+  })
+
+  it('marks each day of a calendar once, with what matters most', () => {
+    const now = new Date(2026, 10, 9, 12)
+    const list = [
+      due(new Date(2026, 10, 8, 23, 59)),
+      due(new Date(2026, 10, 9, 14, 30)),
+      due(new Date(2026, 10, 12, 0, 0)),
+      due(null),
+    ]
+    const start = (date: number) => new Date(2026, 10, date).getTime()
+    expect([...markDays(list, now)]).toEqual([[start(8), 'overdue'], [start(9), 'today'], [start(12), 'upcoming']])
+    expect(markDays([...list, due(new Date(2026, 10, 9, 8))], now).get(start(9))).toBe('overdue')
+    expect(markDays([due(new Date(2026, 10, 9, 8)), ...list], now).get(start(9))).toBe('overdue')
+    expect(list.filter((memory) => isDueOn(memory, new Date(2026, 10, 12, 18)))).toEqual([list[2]])
   })
 
   it('groups by the day on the device, not by the day in UTC', () => {

@@ -7,6 +7,7 @@ import {
   CodeField,
   ConfirmationDialog,
   DatePicker,
+  type DayMark,
   DetailChip,
   SuggestionChip,
   IconButton,
@@ -18,6 +19,7 @@ import {
   ReminderCard,
   SearchField,
   SearchResultCard,
+  MonthCalendar,
   SegmentedControl,
   SettingRow,
   Snackbar,
@@ -381,6 +383,22 @@ describe('in the language of the app', () => {
     await user.press(screen.getByRole('radio', { name: 'Martes, 10 de noviembre de 2026' }))
     await user.press(screen.getByRole('button', { name: 'Usar esta fecha' }))
     expect(onConfirm).toHaveBeenCalledWith(new Date(2026, 10, 10))
+  })
+
+  it('shows a month with what each day has, from Monday', async () => {
+    const onSelect = jest.fn()
+    const onMonthChange = jest.fn()
+    const today = new Date(2026, 10, 9, 15)
+    const marks = new Map<number, DayMark>([[new Date(2026, 10, 8).getTime(), 'overdue']])
+    await inSpanish(<MonthCalendar selected={today} today={today} marks={marks} onSelect={onSelect} onMonthChange={onMonthChange} />)
+    expect(screen.getByRole('heading', { name: 'Noviembre' })).toBeOnTheScreen()
+    const names = screen.getAllByText(/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom)$/, { includeHiddenElements: true })
+    expect(names.map((name) => name.props.children)).toEqual(['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'])
+    expect(screen.getByRole('radio', { name: 'Lunes, 9 de noviembre de 2026. Hoy' })).toBeChecked()
+    await user.press(screen.getByRole('radio', { name: 'Domingo, 8 de noviembre de 2026. Vencido' }))
+    expect(onSelect).toHaveBeenCalledWith(new Date(2026, 10, 8))
+    await user.press(screen.getByRole('button', { name: 'Mes siguiente' }))
+    expect(onMonthChange).toHaveBeenCalledWith(new Date(2026, 11, 1))
   })
 
   it('uses the clock of the phone', async () => {

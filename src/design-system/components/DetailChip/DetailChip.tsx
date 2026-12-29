@@ -3,7 +3,7 @@ import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/paths'
 import { Touchable } from '../../internal/Touchable'
 import { useWords } from '../../locale/LocaleProvider'
-import { makeStyles } from '../../theme/ThemeProvider'
+import { makeStyles, useTheme } from '../../theme/ThemeProvider'
 import { IconButton } from '../IconButton/IconButton'
 import { Text } from '../Text/Text'
 
@@ -25,13 +25,18 @@ const icons: Record<DetailKind, IconName> = { photo: 'camera', person: 'person',
 /** A detail the person adds by hand. The app never fills it in. */
 export function DetailChip({ kind, value, onPress, onRemove, fill = false }: DetailChipProps) {
   const styles = useStyles()
+  const { sizes } = useTheme()
   const words = useWords().detail
   const icon = icons[kind]
   const label = words[kind]
   const content = (
     <>
-      <Icon name={icon} color={onRemove && value ? 'primary' : 'primaryOnTint'} size={20} />
-      <Text variant="label" style={styles.text}>
+      <Icon
+        name={icon}
+        color={!value ? 'text' : onRemove ? 'primary' : 'primaryOnTint'}
+        size={value ? 20 : sizes.iconSmall}
+      />
+      <Text variant={value ? 'label' : 'auxiliaryStrong'} style={styles.text}>
         {value ?? label}
       </Text>
     </>

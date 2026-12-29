@@ -2,13 +2,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import * as Crypto from 'expo-crypto'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Keyboard, Platform, type TextInputInstance, type ViewInstance } from 'react-native'
-import { AppHeader, Button, Notice, SettingRow, Text, TextArea } from '@/design-system'
+import { AppHeader, Button, DatePicker, Notice, SettingRow, Text, TextArea } from '@/design-system'
+import { withDay } from '@/domain/dates'
 import { checkDraft, type Draft, type DraftErrors, draftOf } from '@/domain/draft'
 import { ApiError, explain, hasCode } from '@/domain/errors'
-import { type Memory, taskStatus } from '@/domain/memory'
+import { MAX_PHOTOS, type Memory, taskStatus } from '@/domain/memory'
 import type { Texts } from '@/language/texts'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices, useTexts } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
@@ -28,6 +29,8 @@ interface MemoryFormProps {
   /** Something to say above the fields. */
   children?: ReactNode
   autoFocus?: boolean
+  /** Opens this at the start. */
+  add?: 'photo' | 'date' | undefined
   onBack: () => void
   /** `lost`: new photos that could not be sent, because they were no longer on the device. */
   onSaved: (memory: Memory, lost: number) => void
@@ -35,7 +38,7 @@ interface MemoryFormProps {
 
 type Problem = { kind: 'failed'; message: string } | { kind: 'conflict'; latest: Memory } | { kind: 'deleted' }
 
-export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, onBack, onSaved }: MemoryFormProps) {
+export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, add, onBack, onSaved }: MemoryFormProps) {
   const { memories, reminders, photos, language } = useServices()
   const { form: t, errors: errorWords, dates } = useTexts()
   const client = useQueryClient()
@@ -46,6 +49,9 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
   const [rejected, setRejected] = useState<DraftErrors>({})
   const [problem, setProblem] = useState<Problem | null>(null)
   const [saving, setSaving] = useState(false)
+  const [addingPhoto, setAddingPhoto] = useState(add === 'photo')
+  const [choosingDay, setChoosingDay] = useState(add === 'date')
+  const canAddPhoto = useFlag('photos') && !addingPhoto && draft.photos.length < MAX_PHOTOS
   const onScreen = useOnScreen()
   const text = useRef<TextInputInstance>(null)
   const person = useRef<TextInputInstance>(null)
@@ -189,14 +195,21 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         onChoose={(dueAt) => change({ pending: true, dueAt })}
         disabled={saving}
       />
+      <PhotoFields
+        photos={draft.photos}
+        onChange={(photos) => change({ photos })}
+        adding={addingPhoto}
+        onAdded={() => setAddingPhoto(false)}
+        disabled={saving}
+      />
       <DetailFields
         draft={draft}
         errors={errors}
         onChange={change}
+        onAddPhoto={canAddPhoto ? () => setAddingPhoto(true) : undefined}
         disabled={saving}
         refs={{ person, place, item }}
       />
-      <PhotoFields photos={draft.photos} onChange={(photos) => change({ photos })} disabled={saving} />
       <SettingRow
         title={t.pending}
         helper={t.pendingHelper}
@@ -217,6 +230,17 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
           disabled={saving}
         />
       )}
+      <DatePicker
+        visible={choosingDay}
+        value={draft.dueAt ? new Date(draft.dueAt) : null}
+        min={now}
+        onConfirm={(day) => {
+          setChoosingDay(false)
+          const due = draft.dueAt ? new Date(draft.dueAt) : null
+          change({ pending: true, dueAt: withDay(due, day, now).toISOString() })
+        }}
+        onCancel={() => setChoosingDay(false)}
+      />
     </AppScreen>
   )
 }

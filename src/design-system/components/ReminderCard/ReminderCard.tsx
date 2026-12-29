@@ -26,7 +26,7 @@ export interface ReminderCardProps {
 
 const looks: Record<ReminderStatus, { icon: IconName; color: ColorName; words: keyof SystemWords['reminder'] }> = {
   pending: { icon: 'clock', color: 'warning', words: 'pending' },
-  overdue: { icon: 'error', color: 'danger', words: 'overdue' },
+  overdue: { icon: 'clock', color: 'danger', words: 'overdue' },
   completed: { icon: 'check', color: 'success', words: 'done' },
 }
 
@@ -42,7 +42,12 @@ export function ReminderCard({ text, status, when, later = false, onPress, onCom
     <View style={[card.card, styles.row]}>
       {onCompletedChange && (
         <View style={styles.checkbox}>
-          <Checkbox label={words.mark(text)} checked={status === 'completed'} onCheckedChange={onCompletedChange} />
+          <Checkbox
+            label={words.mark(text)}
+            checked={status === 'completed'}
+            onCheckedChange={onCompletedChange}
+            color={color}
+          />
         </View>
       )}
       <Touchable
@@ -53,7 +58,7 @@ export function ReminderCard({ text, status, when, later = false, onPress, onCom
       >
         {!onCompletedChange && <Icon name={icon} color={color} />}
         <View style={styles.text}>
-          <Text variant="bodyMedium" numberOfLines={lines}>
+          <Text variant={onCompletedChange ? 'label' : 'bodyMedium'} numberOfLines={lines}>
             {text}
           </Text>
           <Text variant="auxiliary" color={color}>

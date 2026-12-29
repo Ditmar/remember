@@ -11,7 +11,7 @@ const style = (fontSize: number, fontFamily: string, ratio = 1.45) =>
   ({ fontSize, fontFamily, lineHeight: Math.round(fontSize * ratio) }) satisfies TextStyle
 
 export const typography = {
-  /** Only on the welcome screen. */
+  /** Only on the welcome screen and for the day at the start. */
   display: style(40, fonts.semibold, 1.3),
   title: style(28, fonts.semibold, 1.3),
   dialogTitle: style(22, fonts.semibold),
@@ -21,6 +21,7 @@ export const typography = {
   bodyMedium: style(16, fonts.medium),
   bodyStrong: style(16, fonts.semibold),
   label: style(14, fonts.medium),
+  labelStrong: style(14, fonts.semibold),
   small: style(14, fonts.regular),
   auxiliary: style(12, fonts.regular),
   auxiliaryMedium: style(12, fonts.medium),

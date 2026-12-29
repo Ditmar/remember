@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, use } from 'react'
+import type { DayMark } from '../components/MonthCalendar/MonthCalendar'
 import type { DetailKind } from '../components/DetailChip/DetailChip'
 import type { Status } from '../components/StatusChip/StatusChip'
 
@@ -22,6 +23,8 @@ export interface SystemWords {
     /** The initials of the days, from Sunday. */
     weekdays: readonly string[]
   }
+  /** What the marks of a calendar mean. */
+  marks: Record<DayMark, string>
   time: { title: string; hour: string; minutes: string; period: string; am: string; pm: string; confirm: string }
   reminder: {
     pending: (when: string) => string
@@ -74,6 +77,7 @@ export const englishWords: SystemWords = {
     confirm: 'Use this date',
     weekdays: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
   },
+  marks: { overdue: 'Overdue', today: 'Today', upcoming: 'Upcoming' },
   time: {
     title: 'Choose a time',
     hour: 'Hour',

@@ -34,6 +34,8 @@ const text: [ColorName, ColorName][] = [
   ['onPrimary', 'danger'],
   ['primaryOnTint', 'tint'],
   ['dangerOnTint', 'tint'],
+  ['dangerOnTint', 'dangerBg'],
+  ['muted', 'tint'],
   ['success', 'successBg'],
   ['success', 'surface'],
   ['warning', 'warningBg'],
@@ -52,6 +54,11 @@ const marks: [ColorName, ColorName][] = [
   ['focusRing', 'background'],
   ['focusRing', 'surface'],
   ['danger', 'background'],
+  ['danger', 'surface'],
+  ['danger', 'dangerBg'],
+  ['warning', 'surface'],
+  ['warning', 'warningBg'],
+  ['primary', 'tint'],
 ]
 
 describe.each([

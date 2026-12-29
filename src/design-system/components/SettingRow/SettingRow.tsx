@@ -17,9 +17,12 @@ interface SwitchRow extends Common {
   value: boolean
   onValueChange: (value: boolean) => void
   onPress?: never
+  danger?: never
 }
 interface LinkRow extends Common {
   onPress: () => void
+  /** For something that cannot be undone. */
+  danger?: boolean
   value?: never
   onValueChange?: never
 }
@@ -42,21 +45,26 @@ export function SettingRow(props: SettingRowProps) {
     )
   }
   return (
-    <Touchable {...common} role="button" onPress={props.onPress}>
+    <Touchable
+      {...common}
+      role="button"
+      onPress={props.onPress}
+      style={[common.style, props.danger && styles.danger]}
+    >
       <Content {...props}>
-        <Icon name="chevron" color="muted" />
+        {!props.danger && <Icon name="chevron" color="muted" />}
       </Content>
     </Touchable>
   )
 }
 
-function Content({ title, helper, icon, disabled, children }: Common & { children: ReactNode }) {
+function Content({ title, helper, icon, disabled, danger, children }: Common & { danger?: boolean; children: ReactNode }) {
   const styles = useStyles()
   return (
     <>
-      {icon && <Icon name={icon} color={disabled ? 'onDisabled' : 'primary'} />}
+      {icon && <Icon name={icon} color={disabled ? 'onDisabled' : danger ? 'danger' : 'primary'} />}
       <View style={styles.text}>
-        <Text variant="label" color={disabled ? 'muted' : 'text'}>
+        <Text variant="label" color={disabled ? 'muted' : danger ? 'danger' : 'text'}>
           {title}
         </Text>
         {helper !== undefined && (
@@ -83,6 +91,7 @@ const useStyles = makeStyles(({ colors, spacing, radii }) => ({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  danger: { minHeight: 56, backgroundColor: colors.dangerBg, borderColor: colors.dangerBg },
   withHelper: { minHeight: 72 },
   text: { flex: 1, gap: spacing[4] },
 }))
