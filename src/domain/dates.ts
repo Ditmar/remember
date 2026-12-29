@@ -49,6 +49,12 @@ export function datesIn({ locale, hour12 }: DateStyle, words: DayWords) {
     if (isSameDay(date, addDays(now, 1))) return words.tomorrow
     return capitalized(shortWeekday(date, now))
   }
+  /** Without the time: "Tomorrow, Mon, Dec 28" or "Thu, Nov 12". */
+  function formatDueDay(date: Date, now: Date): string {
+    const name = dueDay(date, now)
+    const weekday = shortWeekday(date, now)
+    return name === capitalized(weekday) ? name : `${name}, ${weekday}`
+  }
 
   return {
     formatTime,
@@ -74,14 +80,15 @@ export function datesIn({ locale, hour12 }: DateStyle, words: DayWords) {
       if (isSameDay(date, addDays(now, -1))) return `${words.yesterday} · ${name}`
       return capitalized(name)
     },
-    /** When something has to be done: "Today · 2:30 PM" or "Thu, Nov 12 · 2:30 PM". */
-    formatDue: (date: Date, now: Date) => `${dueDay(date, now)} · ${formatTime(date)}`,
-    /** The same, without the time: "Tomorrow, Mon, Dec 28" or "Thu, Nov 12". */
-    formatDueDay(date: Date, now: Date): string {
-      const name = dueDay(date, now)
-      const weekday = shortWeekday(date, now)
-      return name === capitalized(weekday) ? name : `${name}, ${weekday}`
-    },
+    /** When something has to be done: "Today · 2:30 PM" or "Thu, Nov 12 · 2:30 PM". Without a time, only the day. */
+    formatDue: (date: Date, now: Date, hasTime = true) =>
+      hasTime ? `${dueDay(date, now)} · ${formatTime(date)}` : formatDueDay(date, now),
+    formatDueDay,
+    /** The day itself, even if it is tomorrow: "Wednesday, Dec 30 · 2:30 PM". */
+    formatDate: (date: Date, now: Date, hasTime: boolean) =>
+      capitalized(hasTime ? `${longWeekday(date, now)} · ${formatTime(date)}` : longWeekday(date, now)),
+    /** Some days in a row: "Dec 28 – Jan 3". */
+    formatDays: (first: Date, last: Date, now: Date) => `${formatDay(first, now)} – ${formatDay(last, now)}`,
   }
 }
 
@@ -100,6 +107,9 @@ export const isSameMonth = (a: Date, b: Date) => sameYear(a, b) && a.getMonth() 
 export function atTime(day: Date, hours: number, minutes: number): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes)
 }
+
+/** The last millisecond of a day. From the start of the next one, because some days have 23 or 25 hours. */
+export const endOfDay = (day: Date): Date => new Date(addDays(day, 1).getTime() - 1)
 
 /** The chosen day, at the time it already had or, the first time, at one that has not passed. */
 export function withDay(current: Date | null, day: Date, now: Date): Date {

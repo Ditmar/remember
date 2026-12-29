@@ -1,15 +1,15 @@
-import type { MemoriesApi } from '@/api/memories'
-import { contentOfDraft, type Draft, type DraftPhoto, photoChanges } from '@/domain/draft'
+import type { CreatedMemory, MemoriesApi } from '@/api/memories'
+import { mergeChecklists } from '@/domain/checklist'
+import { contentOfDraft, type Draft, type DraftPhoto, dueOf, photoChanges } from '@/domain/draft'
 import { hasCode } from '@/domain/errors'
 import { changesBetween, contentOf, hasChanges, type Memory } from '@/domain/memory'
 
-export type SaveResult =
-  | {
-      saved: Memory
-      /** New photos that were no longer on the device, so they could not be sent. */
-      lost: number
-    }
-  | { conflict: Memory }
+export type SaveResult = SavedDraft | { conflict: Memory }
+
+export interface SavedDraft extends CreatedMemory {
+  /** New photos that were no longer on the device, so they could not be sent. */
+  lost: number
+}
 
 /** Gives the bytes of a photo on the device. */
 export type ReadPhoto = (uri: string) => Promise<Uint8Array>
@@ -23,7 +23,7 @@ export async function saveDraft(memories: MemoriesApi, draft: Draft, read: ReadP
   const result = await saveText(memories, draft)
   if ('conflict' in result) return result
   const { added, removed } = photoChanges(draft)
-  if (added.length === 0 && removed.length === 0) return { saved: result.saved, lost: 0 }
+  if (added.length === 0 && removed.length === 0) return { ...result, lost: 0 }
 
   const { id } = result.saved
   for (const photoId of removed) {
@@ -38,25 +38,31 @@ export async function saveDraft(memories: MemoriesApi, draft: Draft, read: ReadP
     if (bytes) await memories.addPhoto(id, photo.id, bytes)
     else lost += 1
   }
-  return { saved: await memories.get(id), lost }
+  // Reading it again brings no suggestions: those that came on saving still count if the words are the same.
+  const saved = await memories.get(id)
+  return { saved, suggestions: saved.text === result.saved.text ? result.suggestions : [], lost }
 }
 
-async function saveText(memories: MemoriesApi, draft: Draft): Promise<{ saved: Memory } | { conflict: Memory }> {
+async function saveText(memories: MemoriesApi, draft: Draft): Promise<CreatedMemory | { conflict: Memory }> {
   const content = contentOfDraft(draft)
-  if (!draft.original) return { saved: await memories.create(draft.id, content) }
+  const writtenAt = draft.writtenAt ? new Date(draft.writtenAt) : new Date()
+  if (!draft.original) return memories.create(draft.id, content, writtenAt)
 
   const { id, updatedAt } = draft.original
   const changes = changesBetween(contentOf(draft.original), content)
-  if (!hasChanges(changes)) return { saved: draft.original }
+  if (!hasChanges(changes)) return unsuggested(draft.original)
   try {
-    return { saved: await memories.edit(id, changes, updatedAt) }
+    return unsuggested(await memories.edit(id, changes, updatedAt, { before: draft.original, at: writtenAt }))
   } catch (error) {
     if (!hasCode(error, 'conflict')) throw error
     const latest = await memories.get(id)
     // An earlier try did arrive, although its answer got lost.
-    return hasChanges(changesBetween(contentOf(latest), content)) ? { conflict: latest } : { saved: latest }
+    return hasChanges(changesBetween(contentOf(latest), content)) ? { conflict: latest } : unsuggested(latest)
   }
 }
+
+/** Only new memories bring suggestions. */
+const unsuggested = (saved: Memory): CreatedMemory => ({ saved, suggestions: [] })
 
 /** The phone may have cleared it, if the draft waited for a long time. */
 async function readOrNull(read: ReadPhoto, { uri }: DraftPhoto): Promise<Uint8Array | null> {
@@ -72,7 +78,8 @@ export function onTopOf(latest: Memory, draft: Draft): Draft {
   if (!draft.original) return draft
   const before = contentOf(draft.original)
   const changed = changesBetween(before, contentOfDraft(draft))
-  const { text, person, place, item, task } = { ...contentOf(latest), ...changed }
+  const now = contentOf(latest)
+  const { text, person, place, item, task } = { ...now, ...changed }
   const { added, removed } = photoChanges(draft)
   return {
     ...draft,
@@ -81,7 +88,8 @@ export function onTopOf(latest: Memory, draft: Draft): Draft {
     place: place ?? '',
     item: item ?? '',
     pending: task !== null,
-    dueAt: task?.dueAt ?? null,
+    ...dueOf(task),
+    checklist: changed.checklist ? mergeChecklists(before.checklist, changed.checklist, now.checklist) : now.checklist,
     photos: [
       ...latest.photos.filter(({ id }) => !removed.includes(id)).map(({ id, url }) => ({ id, uri: url })),
       // One may have arrived already, in an earlier try.

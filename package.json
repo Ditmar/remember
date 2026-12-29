@@ -23,7 +23,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint --max-warnings 0",
     "test": "jest",
-    "test:zones": "for zone in UTC America/New_York America/Santiago Asia/Kolkata Pacific/Auckland; do TZ=$zone jest tests/dates || exit 1; done"
+    "test:zones": "for zone in UTC America/La_Paz America/New_York America/Santiago Asia/Kolkata Pacific/Auckland; do TZ=$zone jest tests/dates || exit 1; done"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.3",
@@ -32,6 +32,7 @@
     "chrono-node": "^2.10.3",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
+    "expo-contacts": "~58.0.12",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",
     "expo-file-system": "~58.0.18",

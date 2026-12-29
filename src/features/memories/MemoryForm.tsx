@@ -3,23 +3,24 @@ import * as Crypto from 'expo-crypto'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Keyboard, Platform, type TextInputInstance, type ViewInstance } from 'react-native'
 import { AppHeader, Button, DatePicker, Notice, SettingRow, Text, TextArea } from '@/design-system'
-import { withDay } from '@/domain/dates'
-import { checkDraft, type Draft, type DraftErrors, draftOf } from '@/domain/draft'
+import { abilitiesOf, checkDraft, type Draft, type DraftErrors, draftOf, moveDue } from '@/domain/draft'
 import { ApiError, explain, hasCode } from '@/domain/errors'
-import { MAX_PHOTOS, type Memory, taskStatus } from '@/domain/memory'
+import { isToCome, MAX_PHOTOS, type Memory } from '@/domain/memory'
 import type { Texts } from '@/language/texts'
 import { AppScreen } from '@/ui/AppScreen'
 import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
+import { useOnScreen } from '@/ui/useOnScreen'
 import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
+import { ChecklistFields } from './ChecklistFields'
 import { DetailFields } from './DetailFields'
 import { DateSuggestion } from './DateSuggestion'
 import { DueFields } from './DueFields'
 import { PhotoFields } from './PhotoFields'
 import { rememberChange } from './queries'
-import { onTopOf, saveDraft } from './saveDraft'
+import { onTopOf, type SavedDraft, saveDraft } from './saveDraft'
 import type { useDraft } from './useDraft'
 
 interface MemoryFormProps {
@@ -32,8 +33,7 @@ interface MemoryFormProps {
   /** Opens this at the start. */
   add?: 'photo' | 'date' | undefined
   onBack: () => void
-  /** `lost`: new photos that could not be sent, because they were no longer on the device. */
-  onSaved: (memory: Memory, lost: number) => void
+  onSaved: (result: SavedDraft) => void
 }
 
 type Problem = { kind: 'failed'; message: string } | { kind: 'conflict'; latest: Memory } | { kind: 'deleted' }
@@ -52,18 +52,22 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
   const [addingPhoto, setAddingPhoto] = useState(add === 'photo')
   const [choosingDay, setChoosingDay] = useState(add === 'date')
   const canAddPhoto = useFlag('photos') && !addingPhoto && draft.photos.length < MAX_PHOTOS
+  const can = abilitiesOf(draft, useFlag('suggestions'))
   const onScreen = useOnScreen()
   const text = useRef<TextInputInstance>(null)
   const person = useRef<TextInputInstance>(null)
   const place = useRef<TextInputInstance>(null)
   const item = useRef<TextInputInstance>(null)
+  const items = useRef(new Map<string, TextInputInstance>())
   const action = useRef<ViewInstance>(null)
 
   // While it saves nothing can be used, so the focus has to be placed again.
   useEffect(() => {
     if (saving) return
     const field = rejected.text ? text : rejected.person ? person : rejected.place ? place : rejected.item ? item : null
+    const wrongItem = [...items.current].find(([id]) => rejected[`checklist.${id}`])?.[1]
     if (field) field.current?.focus()
+    else if (wrongItem) wrongItem.focus()
     else if (problem && Platform.OS === 'web') action.current?.focus()
   }, [saving, rejected, problem])
 
@@ -71,7 +75,8 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
     update(changes)
     // What is being corrected stops being wrong.
     const corrected = Object.keys(changes)
-    setErrors((current) => Object.fromEntries(Object.entries(current).filter(([name]) => !corrected.includes(name))))
+    const isWrong = ([name]: [string, unknown]) => !corrected.includes(name.split('.')[0] ?? name)
+    setErrors((current) => Object.fromEntries(Object.entries(current).filter(isWrong)))
   }
 
   const voice = useVoice({ written: draft.text, onChange: (value) => change({ text: value }) })
@@ -94,9 +99,9 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
       if ('conflict' in result) return setProblem({ kind: 'conflict', latest: result.conflict })
       form.forget()
       await rememberChange(client, result.saved)
-      if (onScreen.current) onSaved(result.saved, result.lost)
+      if (onScreen.current) onSaved(result)
       // The best moment to ask: it is clear what it is for.
-      if (isToCome(result.saved)) void reminders.ask()
+      if (isToCome(result.saved, new Date())) void reminders.ask()
     } catch (error) {
       // If the session ended, the draft waits until the person signs in again.
       if (!(error instanceof ApiError) || hasCode(error, 'unauthenticated')) return
@@ -124,7 +129,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
   }
 
   function saveAsNew() {
-    const copy = { ...draft, id: Crypto.randomUUID(), original: null }
+    const copy = { ...draft, id: Crypto.randomUUID(), writtenAt: draft.writtenAt ?? draft.original?.createdAt ?? null, original: null }
     replace(copy)
     void save(copy)
   }
@@ -192,7 +197,8 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         language={language.code()}
         writtenAt={writtenAt(draft, now)}
         now={now}
-        onChoose={(dueAt) => change({ pending: true, dueAt })}
+        dayOnly={can.dayOnly}
+        onChoose={(due) => change({ pending: true, ...due })}
         disabled={saving}
       />
       <PhotoFields
@@ -210,6 +216,15 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         disabled={saving}
         refs={{ person, place, item }}
       />
+      {can.checklist && (
+        <ChecklistFields
+          entries={draft.checklist}
+          onChange={(checklist) => change({ checklist })}
+          errors={errors}
+          disabled={saving}
+          fields={items}
+        />
+      )}
       <SettingRow
         title={t.pending}
         helper={t.pendingHelper}
@@ -217,14 +232,15 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         onValueChange={(pending) => {
           // Makes room for the date, which appears below.
           Keyboard.dismiss()
-          change({ pending, dueAt: pending ? draft.dueAt : null })
+          change(pending ? { pending } : { pending, dueAt: null, hasTime: true })
         }}
         disabled={saving}
       />
       {draft.pending && (
         <DueFields
-          dueAt={draft.dueAt}
-          onChange={(dueAt) => change({ dueAt })}
+          due={draft}
+          onChange={change}
+          dayOnly={can.dayOnly}
           now={now}
           error={errors.dueAt}
           disabled={saving}
@@ -236,8 +252,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         min={now}
         onConfirm={(day) => {
           setChoosingDay(false)
-          const due = draft.dueAt ? new Date(draft.dueAt) : null
-          change({ pending: true, dueAt: withDay(due, day, now).toISOString() })
+          change({ pending: true, ...moveDue(draft, day, now) })
         }}
         onCancel={() => setChoosingDay(false)}
       />
@@ -256,7 +271,9 @@ export function FormTitle({ children }: { children: string }) {
 /** Puts each error of the API next to its field. */
 function errorsOf({ fields }: ApiError, say: (message: string) => string): DraftErrors | null {
   const { text, person, place, item, 'task.dueAt': dueAt } = fields
-  const known = Object.entries({ text, person, place, item, dueAt }).flatMap(([name, message]) =>
+  // The API counts the items that were sent, and the draft may have some without words.
+  const checklist = Object.entries(fields).find(([name]) => /^checklist(\.|$)/.test(name))?.[1]
+  const known = Object.entries({ text, person, place, item, dueAt, checklist }).flatMap(([name, message]) =>
     message === undefined ? [] : [[name, say(message)]],
   )
   return known.length > 0 ? Object.fromEntries(known) : null
@@ -275,19 +292,5 @@ function writtenAt({ original, text }: Draft, now: Date): Date {
   return original && original.text === text.trim() ? new Date(original.createdAt) : now
 }
 
-const isToCome = ({ task }: Memory) =>
-  task !== null && task.dueAt !== null && taskStatus(task, new Date()) === 'pending'
-
-const shorten = (text: string) => (text.length > 160 ? `${text.slice(0, 160).trimEnd()}…` : text)
-
-/** False once the person has left, so that a late answer does not take them somewhere else. */
-function useOnScreen() {
-  const onScreen = useRef(true)
-  useEffect(() => {
-    onScreen.current = true
-    return () => {
-      onScreen.current = false
-    }
-  }, [])
-  return onScreen
-}
+/** Enough of a text to recognise it. */
+export const shorten = (text: string) => (text.length > 160 ? `${text.slice(0, 160).trimEnd()}…` : text)

@@ -65,14 +65,14 @@ They need:
 npm run typecheck
 npm run lint
 npm test
-npm run test:zones      # the dates, in five time zones
+npm run test:zones      # the dates, in six time zones
 npx expo-doctor
 EXPO_PUBLIC_API_URL=https://api.example.com npx expo export
 ```
 
 ## What it does
 
-Sign in with a code sent by email; save, edit and delete memories, with a person, a place and up to 4 photos if you want; mark them as pending, with or without a date; see what is pending in a list or in a calendar; get a reminder on the phone when the time comes; search by asking; say it instead of writing it; choose the theme; sign out or delete the account.
+Sign in with a code sent by email; save, edit and delete memories, with a person, a place and up to 4 photos if you want; mark them as pending, with or without a date; check off the items of their list; see what is pending in a list or in a calendar; get a reminder on the phone when the time comes; search by asking; say it instead of writing it; choose the theme; sign out or delete the account.
 
 Not built yet:
 
@@ -93,6 +93,7 @@ src/
   flags/            Which features are on. The API decides.
   language/         The language people use, and everything the app says in English and in Spanish.
   voice/            Turns the voice into text. Only recognizer.ts knows the library.
+  contacts/         Opens the form of the phone to add a contact. Only editor.ts knows the library.
   photos/           Takes, chooses and prepares the photos. Only photos.ts and read.ts know the libraries.
   storage/          What is kept on the device, behind one small interface.
   services.ts       Puts the pieces together. To change the storage or the API, start here.
@@ -131,12 +132,15 @@ if (flags.isOn('yourFlag')) { … }        // anywhere else
 
 A flag only hides things in the app: what must not be done has to be refused by the API.
 
+- **`suggestions`:** when it is on, saving a memory also sends the region of the phone (`BO`), and the app may offer to do something with it (see *Contacts* and *Lists*). The form also offers lists and dates without a time (see *Lists*). An API from before them answers 400: update the API first.
+- **`mentionedDates`:** when it is on, saving a memory also sends the date in its words, and asking about a day brings all its memories (see *Dates in the words*). Until the API says so, it is off: an API from before it answers 400.
 - **`emailVerification`:** when it is off, signing in only asks for the email. If the API still wants a code for that account, the app asks for it.
 
 ### Reminders
 
 The phone schedules them itself (`expo-notifications`), so they arrive without a connection and the text never goes through a notification server. The app compares what is scheduled with what is pending when it opens, when it comes back and after every change, and puts right only what differs.
 
+- **Without a time**, a date warns at 9:00 that day, in the time zone of the phone (`alertTime` in `src/domain/memory.ts`). The app says so under the date, and also when nine has already passed and there will be no reminder.
 - **Permission** is asked for when the first memory with a date is saved, never before.
 - **Other devices:** a phone finds out about what changed elsewhere when Recuerda is opened on it. Until then, something done on another device can still ring. Solving that needs push notifications sent by the API.
 - **Sixty at a time**, the soonest first, because iOS keeps no more than 64. The rest are scheduled as the app is used.
@@ -164,6 +168,34 @@ Up to 4 per memory, taken with the camera or chosen from the gallery. They only 
 
 They need native code: make the development app, or the APK, again.
 
+### Contacts
+
+With the `suggestions` flag on, the API may answer a new memory such as "Charly's number is 75732654" with a contact to save. The app then shows a card, in the place of the form that was just saved, before going back to the start.
+
+- **Only a suggestion:** the name and the number can be corrected, and dismissing it takes one tap. The memory is already saved, and nothing here changes it.
+- **The form is the one of the phone** (`expo-contacts`), and it opens only when *Save contact* is pressed, with exactly what the card shows. Recuerda never reads the contacts nor writes them by itself.
+- **Permissions:** Android needs none, so `app.json` blocks the ones that the library adds. The app does not ask on an iPhone either; if iOS does, it shows the text of `app.json` and `languages/es.json`.
+- **It only says that it was saved if the phone says so.** Most Android phones do not, so there the app asks people if they did.
+- **It lives only in memory:** not in the draft, the storage or the logs. Closing the app forgets it.
+- **What it does not understand is ignored** (`src/api/suggestions.ts`): saving never fails because of it. To add a type of suggestion, add it there and in `src/domain/suggestions.ts`, and give it a card in `src/features/suggestions/`.
+- **Without it** (the web, or a development app made before it was added) nothing is offered.
+
+It needs native code: make the development app, or the APK, again.
+
+### Lists
+
+A memory can have a list of things to check off, up to 50. They are checked off in the memory itself, and written, corrected and removed in its form. They cannot be dragged to change their order.
+
+- **Offered after saving:** with that flag on, the API may answer "Mañana comprar pan, leche y huevos" with a list. A card shows its items and the date of the words, both to be corrected, and says when the phone will warn. Nothing changes until *Save list* is pressed, and it is saved once even if an answer gets lost (`src/features/suggestions/saveChecklist.ts`).
+- **New ones** need the `suggestions` flag. Those that a memory already has can always be seen, checked off and changed.
+- **Checking one off** goes to the API at once, one after another, and does not complete the to-do. Items are not found by searching.
+- **Changed on two devices:** *Save mine* puts together what each one did, item by item (`mergeChecklists`).
+- **An API from before lists** sends no `checklist`. Then the app neither offers them nor sends anything of them, because it would refuse the whole memory.
+
+### Dates without a time
+
+With the same flag, a date can be left without a time with the switch *At a certain time*. It is saved as the last millisecond of the day on the phone with `hasTime: false`, so it is not overdue until the day ends. After travelling to another time zone it may fall on another day.
+
 ### The calendar of what is pending
 
 In *My memories › Pending*, the calendar marks the days with something overdue, for today or to come, and shows below what the chosen day has and what has no date. It uses the same list, so it loads all its pages: with only some of them, a busy day could look free. The arrows to change month are not in the Figma file.
@@ -172,12 +204,22 @@ The form no longer offers an item, as in the design, but a memory that already h
 
 ### Dates in the words
 
-When someone writes "mañana a las 3" or "next friday", the form offers that date under the text: *Add the date: Tomorrow · 3:00 PM*. Pressing it opens the calendar on that day, to confirm it or choose another, and the memory becomes pending with that date. It is never applied by itself, because the guess can be wrong ("en la mañana" is the morning, not tomorrow), and the text is never changed.
+When someone writes "mañana a las 3" or "next friday", the form offers that date under the text: *Add the date: Tomorrow · 3:00 PM*. Pressing it opens the calendar on that day, to confirm it or choose another, and the memory becomes pending with that date. If only the day was written, it gets 9:00 or the next free hour or, with the `suggestions` flag on, no time. It is never applied by itself, because the guess can be wrong ("en la mañana" is the morning, not tomorrow), and the text is never changed.
 
 - **On the phone**, without AI and without sending anything: [chrono-node](https://github.com/wanasit/chrono) in Spanish and English, with fixes of its own for Spanish in `src/domain/mentionedDate.ts` ("pasado mañana", "por la noche", "a las 3" in the afternoon, a day and its time apart).
 - **From when it was written:** "mañana" in a memory saved last week was a week ago, so editing it offers nothing unless its words change.
-- Only dates to come, and only in Spanish and English: other languages offer nothing.
-- **In the search**, a question about a day ("¿qué tengo que hacer el lunes 28?", "what do I have tomorrow?", "¿qué hice ayer?") also brings, above the results, the to-dos of that day by their date, done or not: "mañana tengo dentista", saved the day before, is there although its words do not match. It needs the `dueFrom` and `dueTo` filters of the API; with an older API the app filters by itself what it receives.
+- The form only offers dates to come, and only in Spanish and English: other languages offer nothing.
+- **As people type:** "manana", "maniana", "man;ana" (the ñ of an English keyboard) and "pasado maniana" are read the same.
+
+**The date is kept even if nobody presses anything.** With the `mentionedDates` flag on, `findNoteDate` reads the date when the memory is saved, also a day that has passed ("ayer pagué la luz"), and it is sent as `mentionedDate`. It makes no to-do and no reminder. It is worked out again when the text changes, always from the moment the words were written. If something fails, the memory is saved without it. When in doubt there is no date: "todos los lunes", "en marzo" and "a las 5" have none.
+
+**In the search**, `findAskedDay` finds the day or days of a question: "¿qué tengo que hacer mañana?", "what do I have on Monday?", "¿qué hice ayer?", "esta semana", "el fin de semana".
+
+- Everything of those days comes by date, not by words: to-dos can be checked off, and the rest can be opened. "Pasado mañana tengo que ir al doctor", saved the day before, is there; an old "mañana tengo que pagar la luz" is not.
+- If the question asks nothing else, nothing is searched, so Voyage isn't called. If there is nothing, it says so.
+- If something is left ("¿mañana tengo doctor?"), it is searched too, without the words of the date. When in doubt, it is searched.
+- The results show the date of each memory as a real day, because its "mañana" is no longer tomorrow.
+- With the flag off, the day only brings its to-dos and the whole question is searched, as before.
 
 ## Design system
 

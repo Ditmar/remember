@@ -1,3 +1,4 @@
+import type { ChecklistEntry, ChecklistItem } from '@/domain/checklist'
 import type { Memory } from '@/domain/memory'
 
 interface Call {
@@ -14,12 +15,18 @@ interface Answer {
   body?: unknown
 }
 
-type FakeMemory = Memory & { owner: string; item: string | null }
+/** Without the fields that an older API does not have, unless a test says them. */
+type FakeTask = Omit<Memory['task'] & object, 'hasTime'> & { hasTime?: boolean }
+type NewMemory = Omit<Partial<Memory>, 'task'> & { task?: FakeTask | null }
+type FakeMemory = Memory & { owner: string; checklist: ChecklistItem[] }
 
 const error = (status: number, code: string, message: string, fields?: Record<string, string>): Answer => ({
   status,
   body: { error: { code, message, ...(fields && { fields }) } },
 })
+
+const withTime = (task: FakeTask | null): Memory['task'] =>
+  task && { ...task, hasTime: task.dueAt !== null && task.hasTime !== false }
 
 /** An API in memory that follows the rules of the real one, in place of `fetch`. */
 export class FakeApi {
@@ -31,6 +38,12 @@ export class FakeApi {
   searchMode: 'meaning' | 'keywords' = 'meaning'
   online = true
   readonly flags: Record<string, boolean> = { emailVerification: true, photos: true }
+  /** What comes with the answer to a new memory, whatever the flag says. */
+  suggestions: unknown = undefined
+  /** False for an API from before lists and dates without a time: it does not send them, and refuses them. */
+  knowsLists = true
+  /** False for an API from before the dates that memories mention: it neither sends nor accepts them, nor finds by them. */
+  knowsDates = true
   /** Emails that someone proved to own. */
   readonly verified = new Set<string>()
   /** Runs before each answer. It can wait, fail or answer in place of the API. */
@@ -39,7 +52,8 @@ export class FakeApi {
   loseNextAnswer = false
   private count = 0
   private readonly codes = new Map<string, string>()
-  private clock = Date.parse('2026-11-09T12:00:00.000Z')
+  /** The time of its next change. */
+  clock = Date.parse('2026-11-09T12:00:00.000Z')
 
   readonly fetch = jest.fn(async (url: string, init: RequestInit = {}): Promise<Response> => {
     const { pathname, search } = new URL(url)
@@ -73,17 +87,17 @@ export class FakeApi {
   })
 
   /** Saves something as if it came from another device. */
-  add(owner: string, memory: Partial<Memory> & { text: string }): FakeMemory {
+  add(owner: string, { task, checklist, ...memory }: NewMemory & { text: string }): FakeMemory {
     const now = this.now()
     const id = `00000000-0000-4000-8000-${String(++this.count).padStart(12, '0')}`
-    const saved = { id, person: null, place: null, item: null, task: null, photos: [], createdAt: now, updatedAt: now, ...memory, owner }
+    const saved = { id, person: null, place: null, item: null, task: withTime(task ?? null), photos: [], mentionedDate: null, createdAt: now, updatedAt: now, ...memory, checklist: checklist ?? [], owner }
     this.memories.set(saved.id, saved)
     return saved
   }
 
-  edit(id: string, changes: Partial<Memory>): void {
+  edit(id: string, { checklist, ...changes }: Partial<Memory>): void {
     const current = this.memories.get(id)
-    if (current) this.memories.set(id, { ...current, ...changes, updatedAt: this.now() })
+    if (current) this.memories.set(id, { ...current, ...changes, checklist: checklist ?? current.checklist, updatedAt: this.now() })
   }
 
   /** Ends every session, as if someone had closed them all. */
@@ -173,7 +187,25 @@ export class FakeApi {
     const mine = [...this.memories.values()]
       .filter((memory) => memory.owner === owner)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    const present = ({ owner: _, ...memory }: FakeMemory) => ({ ...memory, indexed: true })
+    const present = ({ owner: _, checklist, task, mentionedDate, ...others }: FakeMemory) => {
+      const memory = { ...others, ...(this.knowsDates && { mentionedDate }) }
+      if (this.knowsLists) return { ...memory, task, checklist, indexed: true }
+      return { ...memory, task: task && { dueAt: task.dueAt, completedAt: task.completedAt }, indexed: true }
+    }
+    const sentTask = body.task as Partial<Memory['task'] & object> | null | undefined
+    const sentList = body.checklist as ChecklistEntry[] | undefined
+    if (!this.knowsLists && (sentList !== undefined || (sentTask && 'hasTime' in sentTask))) {
+      return error(400, 'invalid_input', 'Check the information.', { '': 'Unrecognized key' })
+    }
+    if (!this.knowsDates && 'mentionedDate' in body) {
+      return error(400, 'invalid_input', 'Check the information.', { '': 'Unrecognized key' })
+    }
+    const listOf = (current: ChecklistItem[]) =>
+      sentList?.map(({ id, text, completed }) => ({
+        id,
+        text,
+        completedAt: completed ? (current.find((item) => item.id === id)?.completedAt ?? this.now()) : null,
+      }))
 
     if (method === 'GET' && path.startsWith('/memories?')) {
       const query = new URLSearchParams(path.split('?')[1])
@@ -183,6 +215,11 @@ export class FakeApi {
         all = all
           .filter(({ task }) => task?.dueAt && (!dueFrom || task.dueAt >= dueFrom) && (!dueTo || task.dueAt < dueTo))
           .sort((a, b) => a.task!.dueAt!.localeCompare(b.task!.dueAt!))
+      }
+      const [dateFrom, dateTo] = [query.get('dateFrom'), query.get('dateTo')]
+      if (this.knowsDates && dateFrom && dateTo) {
+        const dateOf = (m: FakeMemory) => m.task?.dueAt ?? m.mentionedDate?.at ?? ''
+        all = all.filter((m) => dateOf(m) >= dateFrom && dateOf(m) < dateTo).sort((a, b) => dateOf(a).localeCompare(dateOf(b)))
       }
       for (const detail of ['person', 'place', 'item'] as const) {
         const wanted = query.get(detail)?.toLowerCase()
@@ -204,14 +241,20 @@ export class FakeApi {
     }
     if (method === 'POST' && path === '/memories') {
       const existing = this.memories.get(body.id as string)
-      if (existing) return { status: 200, body: present(existing) }
-      const task = body.task as Memory['task']
-      const memory = this.add(owner, {
-        ...(body as Partial<Memory>),
-        text: body.text as string,
-        task: task && { dueAt: task.dueAt, completedAt: null },
+      // As the real one: nothing for words that are not the saved ones.
+      const answer = (memory: FakeMemory) => ({
+        ...present(memory),
+        ...(this.suggestions !== undefined && memory.text === body.text && { suggestions: this.suggestions }),
       })
-      return { status: 201, body: present(memory) }
+      if (existing) return { status: 200, body: answer(existing) }
+      const { region: _, task: __, checklist: ___, ...content } = body
+      const memory = this.add(owner, {
+        ...(content as Partial<Memory>),
+        text: body.text as string,
+        task: sentTask ? { dueAt: sentTask.dueAt ?? null, hasTime: sentTask.hasTime ?? true, completedAt: null } : null,
+        checklist: listOf([]) ?? [],
+      })
+      return { status: 201, body: answer(memory) }
     }
 
     const [, , id = '', action, photoId = ''] = path.split('/')
@@ -223,10 +266,25 @@ export class FakeApi {
       return { status: 204 }
     }
     if (method === 'PATCH') {
-      const { updatedAt, ...changes } = body as Partial<Memory>
+      const { updatedAt, task: _, checklist: __, ...changes } = body as Partial<Memory>
       if (updatedAt !== memory.updatedAt) return error(409, 'conflict', 'This memory changed on another device.')
-      const task = changes.task && { dueAt: changes.task.dueAt, completedAt: memory.task?.completedAt ?? null }
-      this.edit(id, { ...changes, ...(changes.task !== undefined && { task: task ?? null }) })
+      const dueAt = sentTask?.dueAt ?? null
+      const kept = dueAt === memory.task?.dueAt ? memory.task?.hasTime : true
+      const task = sentTask && withTime({ dueAt, hasTime: sentTask.hasTime ?? kept ?? true, completedAt: memory.task?.completedAt ?? null })
+      const checklist = listOf(memory.checklist)
+      // As the real one: the date of other words is forgotten.
+      const isRewritten = changes.text !== undefined && changes.text !== memory.text
+      const mentionedDate = changes.mentionedDate ?? (isRewritten ? null : memory.mentionedDate)
+      this.edit(id, { ...changes, mentionedDate, ...(task !== undefined && { task }), ...(checklist && { checklist }) })
+    }
+    if (action === 'checklist') {
+      const item = this.knowsLists && memory.checklist.find((each) => each.id === photoId)
+      if (!item) return error(404, 'not_found', "We couldn't find that item of the list.")
+      const completed = path.endsWith('/complete')
+      if (completed !== (item.completedAt !== null)) {
+        const completedAt = completed ? this.now() : null
+        this.edit(id, { checklist: memory.checklist.map((each) => (each === item ? { ...each, completedAt } : each)) })
+      }
     }
     if (action === 'complete' && memory.task) this.edit(id, { task: { ...memory.task, completedAt: this.now() } })
     if (action === 'reopen' && memory.task) this.edit(id, { task: { ...memory.task, completedAt: null } })

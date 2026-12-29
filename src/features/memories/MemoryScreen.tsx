@@ -4,12 +4,15 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { AppHeader, Button, ConfirmationDialog, DetailChip, makeStyles, Notice, PhotoThumbnail, Text } from '@/design-system'
 import { ApiError, explain, hasCode } from '@/domain/errors'
-import { detailNames, type Memory, taskStatus } from '@/domain/memory'
+import { alertTime, detailNames, type Memory, taskStatus } from '@/domain/memory'
 import { AppScreen } from '@/ui/AppScreen'
 import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
+import { useInOrder } from '@/ui/useInOrder'
 import { useNow } from '@/ui/useNow'
+import { useRemindersStatus } from '../reminders/useRemindersStatus'
+import { Checklist } from './Checklist'
 import { LoadedMemory } from './LoadedMemory'
 import { forgetMemory } from './queries'
 import { useCompletion } from './useCompletion'
@@ -29,7 +32,8 @@ function Details({ memory }: { memory: Memory }) {
   const goBack = useGoBack('/memories')
   const { setCompleted, changing } = useCompletion({ announce: false })
   const { memory: t, dates } = useTexts()
-  const { id, text, task, photos, createdAt } = memory
+  const { id, text, task, photos, checklist, createdAt } = memory
+  const inOrder = useInOrder()
   const details = detailNames.filter((name) => memory[name])
   return (
     <AppScreen
@@ -39,7 +43,7 @@ function Details({ memory }: { memory: Memory }) {
           {task && (
             <Button
               label={task.completedAt ? t.markPending : t.markDone}
-              onPress={() => void setCompleted(memory, !task.completedAt)}
+              onPress={() => void inOrder(() => setCompleted(memory, !task.completedAt))}
               loading={id in changing}
             />
           )}
@@ -61,6 +65,7 @@ function Details({ memory }: { memory: Memory }) {
           {text}
         </Text>
       </View>
+      {checklist && checklist.length > 0 && <Checklist memoryId={id} items={checklist} inOrder={inOrder} />}
       {photos.map((photo, index) => (
         <PhotoThumbnail
           key={photo.id}
@@ -85,16 +90,29 @@ function Details({ memory }: { memory: Memory }) {
 
 function TaskNotice({ task }: { task: NonNullable<Memory['task']> }) {
   const now = useNow()
-  const { memory: t, dates } = useTexts()
+  const status = useRemindersStatus()
+  const { memory: t, reminders, dates } = useTexts()
   const when = (date: string) => `${dates.formatLongDay(new Date(date))} · ${dates.formatTime(new Date(date))}`
-  const due = task.dueAt ? when(task.dueAt) : t.noDate
+  const due = !task.dueAt ? t.noDate : task.hasTime ? when(task.dueAt) : dates.formatLongDay(new Date(task.dueAt))
+  // Without a time, nothing else says when the phone will warn.
+  const alert = task.hasTime ? null : alertTime(task)
+  const hints = reminders.dayHints
   switch (taskStatus(task, now)) {
     case 'completed':
       return <Notice tone="success" title={t.done} message={task.completedAt ? when(task.completedAt) : ''} />
     case 'overdue':
       return <Notice tone="error" title={t.overdue} message={due} />
     case 'pending':
-      return <Notice tone="info" icon="clock" title={t.pending} message={due} />
+      return (
+        <>
+          <Notice tone="info" icon="clock" title={t.pending} message={due} />
+          {alert && status === 'on' && (
+            <Text variant="auxiliary" color="muted">
+              {(alert > now ? hints.on : hints.passed)(dates.formatTime(alert))}
+            </Text>
+          )}
+        </>
+      )
   }
 }
 

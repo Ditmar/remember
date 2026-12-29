@@ -1,7 +1,6 @@
-import { View } from 'react-native'
-import { Icon } from '../../icons/Icon'
+import { CheckMark } from '../../internal/CheckMark'
 import { Touchable } from '../../internal/Touchable'
-import { makeStyles, useTheme } from '../../theme/ThemeProvider'
+import { makeStyles } from '../../theme/ThemeProvider'
 import type { ColorName } from '../../tokens'
 
 export interface CheckboxProps {
@@ -15,7 +14,6 @@ export interface CheckboxProps {
 
 export function Checkbox({ label, checked, onCheckedChange, disabled = false, color = 'muted' }: CheckboxProps) {
   const styles = useStyles()
-  const { colors } = useTheme()
   return (
     <Touchable
       role="checkbox"
@@ -26,14 +24,12 @@ export function Checkbox({ label, checked, onCheckedChange, disabled = false, co
       onPress={() => onCheckedChange(!checked)}
       style={styles.target}
     >
-      <View style={[styles.mark, { borderColor: colors[color] }, checked && styles.checked, disabled && styles.disabled, checked && disabled && styles.checkedDisabled]}>
-        {checked && <Icon name="check" color={disabled ? 'onDisabled' : 'onPrimary'} size={18} />}
-      </View>
+      <CheckMark checked={checked} disabled={disabled} color={color} />
     </Touchable>
   )
 }
 
-const useStyles = makeStyles(({ colors, sizes, radii }) => ({
+const useStyles = makeStyles(({ sizes, radii }) => ({
   target: {
     width: sizes.touch,
     height: sizes.touch,
@@ -41,15 +37,4 @@ const useStyles = makeStyles(({ colors, sizes, radii }) => ({
     justifyContent: 'center',
     borderRadius: radii.full,
   },
-  mark: {
-    width: 24,
-    height: 24,
-    borderRadius: radii.full,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checked: { backgroundColor: colors.primary, borderColor: colors.primary },
-  disabled: { borderColor: colors.onDisabled, opacity: 0.5 },
-  checkedDisabled: { backgroundColor: colors.disabledBg, borderColor: colors.disabledBg },
 }))

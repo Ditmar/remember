@@ -1,14 +1,19 @@
 import {
+  alertTime,
   changesBetween,
   contentOf,
+  dateOf,
   hasChanges,
   type Memory,
   type MemoryChanges,
   type MemoryContent,
-  taskStatus,
+  type NoteDate,
 } from '@/domain/memory'
+import { findNoteDate, noteDateAfterEdit } from '@/domain/mentionedDate'
+import type { Suggestion } from '@/domain/suggestions'
 import type { RequestOptions } from './http'
 import { list, memory, nullable, number, record, string } from './parse'
+import { suggestionsIn } from './suggestions'
 
 export interface Page {
   items: Memory[]
@@ -26,6 +31,12 @@ export interface SearchResults {
   }[]
 }
 
+export interface CreatedMemory {
+  saved: Memory
+  /** What the API offers to do with it. */
+  suggestions: Suggestion[]
+}
+
 export type MemoryFilter = 'all' | 'pending'
 
 /** Sends a request in the name of whoever is signed in. */
@@ -36,6 +47,13 @@ export class MemoriesApi {
     private readonly send: SendAsUser,
     /** The language people write in now, such as `es`. Search reads each memory in its own. */
     private readonly language: () => string,
+    /**
+     * Null while suggestions are off: nothing is asked for, and nothing that arrives is read.
+     * `region`: the one of the phone, such as `BO`, to understand the numbers written without a country.
+     */
+    private readonly suggesting: () => { region: string | null } | null = () => null,
+    /** Whether the API knows the date that the words of a memory mention. An older one refuses the whole memory. */
+    private readonly dating: () => boolean = () => false,
   ) {}
 
   list(filter: MemoryFilter, cursor: string | null, signal?: AbortSignal, limit = 30): Promise<Page> {
@@ -53,7 +71,7 @@ export class MemoriesApi {
 
   /**
    * What is pending and has a date, the soonest first. Those that have passed
-   * are always there; of those to come, it stops once it has `enough`.
+   * are always there; of those still to warn about, it stops once it has `enough`.
    */
   async listDated(enough: number, signal?: AbortSignal): Promise<Memory[]> {
     const now = new Date()
@@ -66,24 +84,39 @@ export class MemoriesApi {
       // The ones without a date come last.
       if (found.length < page.items.length) break
       cursor = page.next
-    } while (cursor && dated.filter(({ task }) => task && taskStatus(task, now) === 'pending').length < enough)
+    } while (cursor && dated.filter(({ task }) => task && (alertTime(task) ?? now) > now).length < enough)
     return dated
   }
 
-  /** The to-dos whose date is in [from, to), done or not, by time. */
+  /**
+   * The memories whose date is in [from, to), by time: to-dos, done or not, and
+   * those that only mention it. Without the latter, if the API doesn't know them.
+   */
   async onDays(from: Date, to: Date, signal?: AbortSignal): Promise<Memory[]> {
-    const query = new URLSearchParams({ dueFrom: from.toISOString(), dueTo: to.toISOString(), limit: '100' })
-    const page = await this.send({
-      method: 'GET',
-      path: `/memories?${query}`,
-      signal,
-      parse: (body) => list(record(body).items, memory),
-    })
-    // An API from before these filters ignores them and sends everything.
-    return page.filter(({ task }) => {
-      const due = task?.dueAt ? new Date(task.dueAt) : null
-      return due !== null && due >= from && due < to
-    })
+    const isDating = this.dating()
+    const [first, last] = isDating ? ['dateFrom', 'dateTo'] : ['dueFrom', 'dueTo']
+    const found = new Map<string, Memory>()
+    let cursor: string | null = null
+    do {
+      const query = new URLSearchParams({ [first!]: from.toISOString(), [last!]: to.toISOString(), limit: '100', ...(cursor && { cursor }) })
+      const page: Pick<Page, 'items' | 'next'> = await this.send({
+        method: 'GET',
+        path: `/memories?${query}`,
+        signal,
+        parse: (body) => {
+          const { items, next } = record(body)
+          return { items: list(items, memory), next: nullable(next ?? null, string) }
+        },
+      })
+      // An API from before these filters ignores them and sends everything.
+      const isThere = (each: Memory) => {
+        const date = isDating || each.task?.dueAt ? dateOf(each) : null
+        return date !== null && new Date(date.at) >= from && new Date(date.at) < to
+      }
+      for (const each of page.items) if (isThere(each)) found.set(each.id, each)
+      cursor = page.items.every(isThere) ? page.next : null
+    } while (cursor)
+    return [...found.values()]
   }
 
   get(id: string, signal?: AbortSignal): Promise<Memory> {
@@ -93,25 +126,58 @@ export class MemoriesApi {
   /**
    * It can be tried again with the same id. If an earlier try did arrive, the
    * API gives back what it saved then, so later corrections are sent as an edit.
+   * What was suggested for other words is forgotten. `writtenAt` says which day
+   * "tomorrow" is, if it waited on the device before being sent.
    */
-  async create(id: string, content: MemoryContent): Promise<Memory> {
-    const body = { id, ...content, language: this.language() }
-    const saved = await this.send({ method: 'POST', path: '/memories', body, parse: memory })
-    const corrections = changesBetween(contentOf(saved), content)
-    return hasChanges(corrections) ? this.edit(id, corrections, saved.updatedAt) : saved
+  async create(id: string, content: MemoryContent, writtenAt = new Date()): Promise<CreatedMemory> {
+    const region = this.suggesting()?.region
+    const { checklist, ...others } = content
+    const written = sent({ ...others, ...(checklist.length > 0 && { checklist }) })
+    const mentionedDate = this.mentioned((language) => findNoteDate(content.text, language, writtenAt))
+    const body = { id, ...written, language: this.language(), ...(mentionedDate && { mentionedDate }), ...(region && { region }) }
+    const created = await this.send({
+      method: 'POST',
+      path: '/memories',
+      body,
+      parse: (answer) => ({ saved: memory(answer), suggestions: this.suggesting() ? suggestionsIn(answer) : [] }),
+    })
+    const corrections = changesBetween(contentOf(created.saved), content)
+    if (!hasChanges(corrections)) return created
+    return {
+      saved: await this.edit(id, corrections, created.saved.updatedAt, { before: created.saved, at: writtenAt }),
+      suggestions: corrections.text === undefined ? created.suggestions : [],
+    }
   }
 
   /**
    * `seen` is the `updatedAt` of the version the person was looking at. A new
    * text is in the language people write in now; a new date changes nothing of it.
+   * `written`: the memory it had been, and when the new text was written.
    */
-  edit(id: string, changes: MemoryChanges, seen: string): Promise<Memory> {
-    const body = { ...changes, ...(changes.text !== undefined && { language: this.language() }), updatedAt: seen }
+  edit(id: string, changes: MemoryChanges, seen: string, written?: { before: Memory; at: Date }): Promise<Memory> {
+    const { text } = changes
+    const at = written?.at ?? new Date()
+    // Without one, the API forgets the date of the words from before.
+    const mentionedDate =
+      text !== undefined &&
+      this.mentioned((language) => (written ? noteDateAfterEdit(written.before, text, language, at) : findNoteDate(text, language, at)))
+    const body = {
+      ...sent(changes),
+      ...(text !== undefined && { language: this.language() }),
+      ...(mentionedDate && { mentionedDate }),
+      updatedAt: seen,
+    }
     return this.send({ method: 'PATCH', path: pathOf(id), body, parse: memory })
   }
 
   setCompleted(id: string, completed: boolean): Promise<Memory> {
     return this.send({ method: 'POST', path: `${pathOf(id)}/${completed ? 'complete' : 'reopen'}`, parse: memory })
+  }
+
+  /** Checks off one item of the list. The to-do stays as it was. */
+  setItemCompleted(id: string, itemId: string, completed: boolean): Promise<Memory> {
+    const path = `${pathOf(id)}/checklist/${encodeURIComponent(itemId)}/${completed ? 'complete' : 'reopen'}`
+    return this.send({ method: 'POST', path, parse: memory })
   }
 
   /** It can be sent again with the same `photoId`: it is not added twice. */
@@ -131,6 +197,16 @@ export class MemoriesApi {
 
   remove(id: string): Promise<void> {
     return this.send({ method: 'DELETE', path: pathOf(id), parse: () => undefined })
+  }
+
+  /** It only helps to find the memory, so if it can't be read, it is saved without it. */
+  private mentioned(read: (language: string) => NoteDate | null): NoteDate | null {
+    if (!this.dating()) return null
+    try {
+      return read(this.language())
+    } catch {
+      return null
+    }
   }
 
   search(query: string, signal?: AbortSignal): Promise<SearchResults> {
@@ -157,6 +233,17 @@ export class MemoriesApi {
       },
     })
   }
+}
+
+/**
+ * An API from before dates without a time refuses the whole memory if it sees
+ * `hasTime`, so it only goes when there is no time. A date that gets one is
+ * another date, and the API gives those a time.
+ */
+function sent({ task, ...others }: MemoryChanges): object {
+  if (!task) return { ...others, ...(task === null && { task }) }
+  const { dueAt, hasTime } = task
+  return { ...others, task: { dueAt, ...(dueAt !== null && !hasTime && { hasTime }) } }
 }
 
 const pathOf = (id: string) => `/memories/${encodeURIComponent(id)}`

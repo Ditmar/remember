@@ -42,7 +42,7 @@ function EditForm({ memory }: { memory: Memory }) {
         }
         goBack()
       }}
-      onSaved={(saved, lost) => {
+      onSaved={({ saved, lost }) => {
         show(
           lost > 0 ? { tone: 'warning', message: t.photos.lost(lost) } : { tone: 'success', message: t.changesSaved },
           { onNextScreen: true },

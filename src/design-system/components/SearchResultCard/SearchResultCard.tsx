@@ -15,6 +15,8 @@ export interface SearchResultCardProps {
   highlights?: readonly HighlightRange[]
   /** Only for the first result. */
   bestMatch?: boolean
+  /** The day it is about, already written for the reader: "Wednesday, Dec 30". */
+  date?: string
   /** Already written for the reader: "Nov 8" and "6:20 PM". */
   savedOn: string
   savedTime: string
@@ -26,6 +28,7 @@ export function SearchResultCard({
   text,
   highlights = [],
   bestMatch = false,
+  date,
   savedOn,
   savedTime,
   photo,
@@ -38,7 +41,7 @@ export function SearchResultCard({
   return (
     <Touchable
       role="button"
-      aria-label={`${bestMatch ? `${words.best}. ` : ''}${text}. ${words.savedOn(savedOn)}, ${savedTime}`}
+      aria-label={`${bestMatch ? `${words.best}. ` : ''}${text}. ${date ? `${date}. ` : ''}${words.savedOn(savedOn)}, ${savedTime}`}
       onPress={onPress}
       style={[card.card, styles.card, bestMatch && styles.best]}
     >
@@ -58,6 +61,14 @@ export function SearchResultCard({
           ),
         )}
       </Text>
+      {date !== undefined && (
+        <View style={styles.date}>
+          <Icon name="calendar" size={20} color="muted" />
+          <Text variant="label" style={styles.dateText}>
+            {date}
+          </Text>
+        </View>
+      )}
       <View style={styles.divider} />
       <View style={styles.saved}>
         {photo && <Image source={photo} style={bestMatch ? styles.bestPhoto : styles.photo} accessible={false} alt="" />}
@@ -83,6 +94,8 @@ const useStyles = makeStyles(({ colors, spacing, radii }) => ({
     borderRadius: radii.badge,
     backgroundColor: colors.tint,
   },
+  date: { flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
+  dateText: { flex: 1 },
   divider: { height: 1, backgroundColor: colors.border },
   saved: { flexDirection: 'row', alignItems: 'center', gap: spacing[12] },
   photo: { width: 48, height: 48, borderRadius: radii.control, backgroundColor: colors.tint },

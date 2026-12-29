@@ -28,12 +28,20 @@ describe.each([undefined, 'staging'])('the permissions of the app %s', (variant)
     expect(config.android.blockedPermissions ?? []).not.toContain('android.permission.CAMERA')
   })
 
-  it('tell iOS why it uses the microphone, the voice, the camera and the photos', () => {
+  it('do not let Android read or write the contacts: its own form needs neither', () => {
+    for (const permission of ['android.permission.READ_CONTACTS', 'android.permission.WRITE_CONTACTS']) {
+      expect(config.android.permissions).not.toContain(permission)
+      expect(config.android.blockedPermissions).toContain(permission)
+    }
+  })
+
+  it('tell iOS why it uses the microphone, the voice, the camera, the photos and the contacts', () => {
     for (const key of [
       'NSMicrophoneUsageDescription',
       'NSSpeechRecognitionUsageDescription',
       'NSCameraUsageDescription',
       'NSPhotoLibraryUsageDescription',
+      'NSContactsUsageDescription',
     ]) {
       expect(config.ios.infoPlist[key]).toEqual(expect.stringMatching(/^Recuerda /))
     }
