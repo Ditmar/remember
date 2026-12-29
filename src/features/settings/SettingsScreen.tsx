@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import {
   AppHeader,
-  Button,
   ConfirmationDialog,
   makeStyles,
   SegmentedControl,
@@ -36,19 +35,12 @@ export function SettingsScreen() {
         <Text variant="label" color="muted">
           {t.email}
         </Text>
-        <Text variant="bodyMedium">{state.status === 'signedIn' ? state.user.email : ''}</Text>
+        <Text variant="bodyStrong">{state.status === 'signedIn' ? state.user.email : ''}</Text>
       </View>
-      <Text variant="section" heading={2} style={styles.section}>
-        {t.reminders}
-      </Text>
-      <ReminderSettings />
-      <Text variant="section" heading={2} style={styles.section}>
-        {t.language}
-      </Text>
-      <LanguageSettings />
       <Text variant="section" heading={2} style={styles.section}>
         {t.appearance}
       </Text>
+      <Text variant="label">{t.theme}</Text>
       <SegmentedControl
         label={t.theme}
         options={themes.map((theme) => ({ value: theme, label: t.themes[theme] }))}
@@ -59,9 +51,23 @@ export function SettingsScreen() {
         {t.themeHint}
       </Text>
       <Text variant="section" heading={2} style={styles.section}>
+        {t.reminders}
+      </Text>
+      <ReminderSettings />
+      <Text variant="section" heading={2} style={styles.section}>
+        {t.language}
+      </Text>
+      <LanguageSettings />
+      <Text variant="section" heading={2} style={styles.section}>
         {t.account}
       </Text>
       <SignOut />
+      <View style={styles.yours}>
+        <Text variant="label">{t.yours.title}</Text>
+        <Text variant="auxiliary" color="muted">
+          {t.yours.message}
+        </Text>
+      </View>
       <DeleteAccount />
       {__DEV__ && <SettingRow title={t.catalogue} helper={t.onlyInDevelopment} onPress={() => router.push('/catalogue')} />}
       <Text variant="auxiliary" color="muted">
@@ -118,7 +124,7 @@ function DeleteAccount() {
 
   return (
     <>
-      <Button variant="dangerText" icon="trash" label={t.deleteAccount} onPress={() => setAsking(true)} />
+      <SettingRow danger icon="trash" title={t.deleteAccount} onPress={() => setAsking(true)} />
       <ConfirmationDialog
         visible={asking}
         title={t.confirmDelete}
@@ -144,6 +150,13 @@ const useStyles = makeStyles(({ colors, spacing, radii }) => ({
     borderRadius: radii.row,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  yours: {
+    gap: spacing[4],
+    paddingVertical: spacing[12],
+    paddingHorizontal: spacing[16],
+    backgroundColor: colors.tint,
+    borderRadius: radii.row,
   },
   section: { paddingTop: spacing[16] },
 }))

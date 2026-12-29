@@ -40,6 +40,8 @@ export interface MemoryContent {
 export type MemoryChanges = Partial<MemoryContent>
 
 export const detailNames = ['person', 'place', 'item'] as const
+/** The ones the form offers. An item saved before can still be changed. */
+export const offeredDetails: readonly DetailName[] = ['person', 'place']
 export type DetailName = (typeof detailNames)[number]
 
 export type TaskStatus = 'pending' | 'overdue' | 'completed'

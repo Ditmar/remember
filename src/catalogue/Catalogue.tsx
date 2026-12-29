@@ -18,7 +18,9 @@ import {
   Icon,
   IconButton,
   iconNames,
+  type DayMark,
   MemoryCard,
+  MonthCalendar,
   NavigationBar,
   Notice,
   PhotoThumbnail,
@@ -50,6 +52,12 @@ const themeOptions: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
 ]
 const nothing = () => {}
+const sampleToday = new Date(2026, 10, 9)
+const sampleMarks = new Map<number, DayMark>([
+  [new Date(2026, 10, 8).getTime(), 'overdue'],
+  [sampleToday.getTime(), 'today'],
+  [new Date(2026, 10, 12).getTime(), 'upcoming'],
+])
 
 /** Every component in every state. Focus and pressed are real: tap, or use the Tab key. */
 export function Catalogue() {
@@ -257,6 +265,7 @@ function Choices() {
   const [checked, setChecked] = useState(false)
   const [reminder, setReminder] = useState(false)
   const [view, setView] = useState<'recent' | 'pending'>('recent')
+  const [day, setDay] = useState(sampleToday)
   const [today] = useState(() => new Date())
   const [due, setDue] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 3, 14, 30))
   const [choosing, setChoosing] = useState<'date' | 'time' | null>(null)
@@ -287,6 +296,7 @@ function Choices() {
           <SettingRow title="Mark as pending" helper="Not available yet." value={false} onValueChange={nothing} disabled />
           <SettingRow title="Gallery" helper="Choose from your photos" onPress={nothing} />
           <SettingRow icon="export" title="Export my memories" onPress={nothing} />
+          <SettingRow danger icon="trash" title="Delete my account" onPress={nothing} />
         </Example>
       </Section>
       <Section title="Date and time" use="The same on every device. The day comes first, and then the time.">
@@ -335,6 +345,42 @@ function Choices() {
             ]}
             value={view}
             onChange={setView}
+          />
+        </Example>
+        <Example name="Large, for what the whole screen shows">
+          <SegmentedControl
+            size="large"
+            label="Show, large"
+            options={[
+              { value: 'recent', label: 'Recent' },
+              { value: 'pending', label: 'Pending' },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        </Example>
+        <Example name="Small, beside a label">
+          <SegmentedControl
+            size="small"
+            label="Show, small"
+            options={[
+              { value: 'recent', label: 'Recent' },
+              { value: 'pending', label: 'Pending' },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        </Example>
+      </Section>
+      <Section title="Month calendar" use="Which days have something. To choose a date, use the date picker.">
+        <Example name="Overdue, today and upcoming">
+          <MonthCalendar
+            selected={day}
+            today={sampleToday}
+            marks={sampleMarks}
+            summary="3 with a date"
+            onSelect={setDay}
+            onMonthChange={setDay}
           />
         </Example>
       </Section>

@@ -9,7 +9,8 @@ interface TaskCardProps {
   now: Date
   /** What it is being changed to, before the API answers. */
   changingTo?: boolean | undefined
-  onCompletedChange: (completed: boolean) => void
+  /** Without it, the card only opens the memory. */
+  onCompletedChange?: (completed: boolean) => void
 }
 
 export function TaskCard({ memory, now, changingTo, onCompletedChange }: TaskCardProps) {
@@ -27,7 +28,7 @@ export function TaskCard({ memory, now, changingTo, onCompletedChange }: TaskCar
       when={completedAt ? dates.formatSaved(completedAt, now) : due}
       later={['upcoming', 'undated'].includes(dueGroup(memory, now))}
       onPress={() => router.push({ pathname: '/memory/[id]', params: { id } })}
-      onCompletedChange={onCompletedChange}
+      {...(onCompletedChange && { onCompletedChange })}
     />
   )
 }

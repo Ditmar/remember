@@ -2,25 +2,27 @@ import { type Ref, useState } from 'react'
 import { type TextInputInstance, View } from 'react-native'
 import { DetailChip, makeStyles, Text, TextField } from '@/design-system'
 import type { Draft, DraftErrors } from '@/domain/draft'
-import { type DetailName, detailNames } from '@/domain/memory'
+import { type DetailName, detailNames, offeredDetails } from '@/domain/memory'
 import { useTexts } from '@/ui/ServicesProvider'
 
 interface DetailFieldsProps {
   draft: Draft
   errors: DraftErrors
   onChange: (changes: Partial<Draft>) => void
+  /** Opens the ways to add a photo. Without it, no photo can be added now. */
+  onAddPhoto?: (() => void) | undefined
   disabled: boolean
   refs: Record<DetailName, Ref<TextInputInstance>>
 }
 
 /** Details that people write by hand. A chip opens its field; one with something in it stays open. */
-export function DetailFields({ draft, errors, onChange, disabled, refs }: DetailFieldsProps) {
+export function DetailFields({ draft, errors, onChange, onAddPhoto, disabled, refs }: DetailFieldsProps) {
   const styles = useStyles()
   const { form: t } = useTexts()
   const fields = t.detail
   const [opened, setOpened] = useState<readonly DetailName[]>(() => detailNames.filter((name) => draft[name] !== ''))
   const isOpen = (name: DetailName) => opened.includes(name) || draft[name] !== ''
-  const closed = detailNames.filter((name) => !isOpen(name))
+  const closed = offeredDetails.filter((name) => !isOpen(name))
   return (
     <View style={styles.details}>
       <Text variant="label" heading={3}>
@@ -44,8 +46,9 @@ export function DetailFields({ draft, errors, onChange, disabled, refs }: Detail
           autoCapitalize="sentences"
         />
       ))}
-      {closed.length > 0 && (
+      {(onAddPhoto || closed.length > 0) && (
         <View style={styles.chips}>
+          {onAddPhoto && <DetailChip kind="photo" fill onPress={() => !disabled && onAddPhoto()} />}
           {closed.map((name) => (
             <DetailChip key={name} kind={name} fill onPress={() => !disabled && setOpened([...opened, name])} />
           ))}

@@ -41,6 +41,9 @@ export function datesIn({ locale, hour12 }: DateStyle, words: DayWords) {
   const shortWeekday = day({ weekday: 'short', month: 'short', day: 'numeric' })
   const longWeekday = day({ weekday: 'long', month: 'short', day: 'numeric' })
   const longDay = formatter({ weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
+  const fullDay = day({ weekday: 'long', month: 'long', day: 'numeric' })
+  const weekdayName = formatter({ weekday: 'short' })
+  const monthName = formatter({ month: 'short' })
   function dueDay(date: Date, now: Date): string {
     if (isSameDay(date, now)) return words.today
     if (isSameDay(date, addDays(now, 1))) return words.tomorrow
@@ -57,6 +60,13 @@ export function datesIn({ locale, hour12 }: DateStyle, words: DayWords) {
     formatExact: (date: Date) => `${monthDayYear(date)} · ${formatTime(date)}`,
     /** "Thursday, Nov 12, 2026" */
     formatLongDay: (date: Date) => capitalized(longDay(date)),
+    /** "Monday, November 9", with the year only if it is another one. */
+    formatFullDay: (date: Date, now: Date) => capitalized(fullDay(date, now)),
+    /** A page of a calendar: "09" and "MON · NOV". */
+    formatPage: (date: Date) => ({
+      day: String(date.getDate()).padStart(2, '0'),
+      name: `${weekdayName(date)} · ${monthName(date)}`.replaceAll('.', '').toLocaleUpperCase(),
+    }),
     /** The title of a day in a list: "Yesterday · Sunday, Nov 8". */
     formatDayTitle(date: Date, now: Date): string {
       const name = longWeekday(date, now)
@@ -84,6 +94,8 @@ export function addDays(date: Date, days: number): Date {
 export function isSameDay(a: Date, b: Date): boolean {
   return sameYear(a, b) && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 }
+
+export const isSameMonth = (a: Date, b: Date) => sameYear(a, b) && a.getMonth() === b.getMonth()
 
 export function atTime(day: Date, hours: number, minutes: number): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes)

@@ -10,13 +10,17 @@ import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
 interface PhotoFieldsProps {
   photos: DraftPhoto[]
   onChange: (photos: DraftPhoto[]) => void
+  /** Shows the ways to add one. */
+  adding: boolean
+  /** One was added. */
+  onAdded: () => void
   disabled: boolean
 }
 
 type Problem = 'blocked' | 'failed' | 'full'
 
 /** Photos of the memory: they are only sent when it is saved. */
-export function PhotoFields({ photos: current, onChange, disabled }: PhotoFieldsProps) {
+export function PhotoFields({ photos: current, onChange, adding, onAdded, disabled }: PhotoFieldsProps) {
   const styles = useStyles()
   const { photos } = useServices()
   const { form } = useTexts()
@@ -25,7 +29,7 @@ export function PhotoFields({ photos: current, onChange, disabled }: PhotoFields
   const [problem, setProblem] = useState<Problem | null>(null)
   const [picking, setPicking] = useState(false)
   // With the feature off, the ones already saved can still be removed.
-  if (!allowed && current.length === 0) return null
+  if (current.length === 0 && !(allowed && adding)) return null
   const room = MAX_PHOTOS - current.length
 
   async function add(pick: () => Promise<PickedPhoto[] | 'blocked'>) {
@@ -36,6 +40,7 @@ export function PhotoFields({ photos: current, onChange, disabled }: PhotoFields
       if (picked === 'blocked') return setProblem('blocked')
       if (picked.length > room) setProblem('full')
       onChange([...current, ...picked.slice(0, room).map(({ uri }) => ({ id: Crypto.randomUUID(), uri }))])
+      if (picked.length > 0) onAdded()
     } catch {
       setProblem('failed')
     } finally {
@@ -85,7 +90,7 @@ export function PhotoFields({ photos: current, onChange, disabled }: PhotoFields
       )}
       {problem === 'failed' && <Notice tone="error" title={t.failed.title} message={t.failed.message} />}
       {problem === 'full' && <Notice tone="info" icon="camera" title={t.full(MAX_PHOTOS)} message={t.fullHelp} />}
-      {allowed && room > 0 && (
+      {allowed && adding && room > 0 && (
         <>
           <Button
             variant="secondary"

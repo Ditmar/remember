@@ -72,7 +72,7 @@ EXPO_PUBLIC_API_URL=https://api.example.com npx expo export
 
 ## What it does
 
-Sign in with a code sent by email; save, edit and delete memories, with a person, a place, an item and up to 4 photos if you want; mark them as pending, with or without a date; get a reminder on the phone when the time comes; search by asking; say it instead of writing it; choose the theme; sign out or delete the account.
+Sign in with a code sent by email; save, edit and delete memories, with a person, a place and up to 4 photos if you want; mark them as pending, with or without a date; see what is pending in a list or in a calendar; get a reminder on the phone when the time comes; search by asking; say it instead of writing it; choose the theme; sign out or delete the account.
 
 Not built yet:
 
@@ -163,6 +163,12 @@ Up to 4 per memory, taken with the camera or chosen from the gallery. They only 
 - Choosing from the gallery needs no permission. The camera asks for it the first time.
 
 They need native code: make the development app, or the APK, again.
+
+### The calendar of what is pending
+
+In *My memories › Pending*, the calendar marks the days with something overdue, for today or to come, and shows below what the chosen day has and what has no date. It uses the same list, so it loads all its pages: with only some of them, a busy day could look free. The arrows to change month are not in the Figma file.
+
+The form no longer offers an item, as in the design, but a memory that already has one still shows it and it can be changed.
 
 ### Dates in the words
 

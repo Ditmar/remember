@@ -10,7 +10,7 @@ import { useNow } from '@/ui/useNow'
 import { useMemoryList } from '../memories/queries'
 import { SavedCard } from '../memories/SavedCard'
 import { TaskCard } from '../memories/TaskCard'
-import { useCompletion } from '../memories/useCompletion'
+import { AgendaCard } from './AgendaCard'
 import { WriteBox } from './WriteBox'
 
 /** How many of each are shown before sending people to the full list. */
@@ -23,11 +23,14 @@ export function HomeScreen() {
   const { home: t, errors } = useTexts()
   const recent = useMemoryList('all')
   const pending = useMemoryList('pending')
-  const { setCompleted, changing } = useCompletion()
-  const write = () => router.push('/memory/new')
+  const write = (add?: 'photo' | 'date') =>
+    router.push(add ? { pathname: '/memory/new', params: { add } } : '/memory/new')
   // Coming back to this screen draws it again, with the latest draft.
   const draft = useIsFocused() ? drafts.get('new')?.text.trim() : undefined
-  const due = pending.items.filter((memory) => ['overdue', 'today'].includes(dueGroup(memory, now)))
+  const today = pending.items.filter((memory) => dueGroup(memory, now) === 'today')
+  const overdue = pending.items.filter((memory) => dueGroup(memory, now) === 'overdue')
+  const due = [...today, ...overdue]
+  const writeBox = <WriteBox draft={draft} onPress={write} />
 
   const failed = recent.isError && !recent.data ? recent : pending.isError && !pending.data ? pending : null
   const retry = () => {
@@ -38,26 +41,39 @@ export function HomeScreen() {
   let content: ReactNode
   if (failed) {
     content = (
-      <ErrorState
-        title={t.notLoaded}
-        message={`${explain(failed.error, errors)} ${t.safe}`}
-        onRetry={retry}
-        retrying={recent.isFetching || pending.isFetching}
-      />
+      <>
+        <ErrorState
+          title={t.notLoaded}
+          message={`${explain(failed.error, errors)} ${t.safe}`}
+          onRetry={retry}
+          retrying={recent.isFetching || pending.isFetching}
+        />
+        {writeBox}
+      </>
     )
   } else if (recent.isPending || pending.isPending) {
-    content = <Skeleton />
+    content = (
+      <>
+        <AgendaCard now={now} due={null} />
+        {writeBox}
+        <Skeleton />
+      </>
+    )
   } else if (recent.items.length === 0) {
     content = (
-      <EmptyState
-        title={t.empty.title}
-        message={t.empty.message}
-        action={{ label: t.empty.action, onPress: write }}
-      />
+      <>
+        <EmptyState
+          title={t.empty.title}
+          message={t.empty.message}
+          action={{ label: t.empty.action, onPress: () => write() }}
+        />
+        {writeBox}
+      </>
     )
   } else {
     content = (
       <>
+        <AgendaCard now={now} due={{ today: today.length, overdue: overdue.length }} />
         {due.length > 0 && (
           <Group
             title={t.due}
@@ -65,16 +81,11 @@ export function HomeScreen() {
             onMore={() => router.navigate({ pathname: '/memories', params: { show: 'pending' } })}
           >
             {due.slice(0, SHOWN).map((memory) => (
-              <TaskCard
-                key={memory.id}
-                memory={memory}
-                now={now}
-                changingTo={changing[memory.id]}
-                onCompletedChange={(completed) => void setCompleted(memory, completed)}
-              />
+              <TaskCard key={memory.id} memory={memory} now={now} />
             ))}
           </Group>
         )}
+        {writeBox}
         <Group
           title={t.recent}
           more={recent.total > SHOWN && t.allRecent}
@@ -90,7 +101,6 @@ export function HomeScreen() {
 
   return (
     <AppScreen tab="home" header={<AppHeader variant="home" onOpenSettings={() => router.push('/settings')} />}>
-      <WriteBox draft={draft} onPress={write} />
       {content}
     </AppScreen>
   )
