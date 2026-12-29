@@ -4,11 +4,14 @@ import { Dimensions, Text } from 'react-native'
 import {
   Button,
   Checkbox,
+  ChecklistItem,
+  ChecklistItemField,
   CodeField,
   ConfirmationDialog,
   DatePicker,
   type DayMark,
   DetailChip,
+  SuggestionCard,
   SuggestionChip,
   IconButton,
   LocaleProvider,
@@ -188,6 +191,64 @@ it('SuggestionChip is applied or dismissed only by the person, each with its own
   await user.press(screen.getByRole('button', { name: /^You wrote/ }))
   await user.press(screen.getByRole('button', { name: 'Do not add this date' }))
   expect(onPress).toHaveBeenCalledTimes(1)
+  expect(onDismiss).toHaveBeenCalledTimes(1)
+})
+
+describe('ChecklistItem', () => {
+  it('is a checkbox with its words as its name, and says its state', async () => {
+    const onCheckedChange = jest.fn()
+    await renderInApp(
+      <>
+        <ChecklistItem text="Milk" checked={false} onCheckedChange={onCheckedChange} />
+        <ChecklistItem text="Eggs" checked onCheckedChange={onCheckedChange} />
+      </>,
+    )
+    expect(screen.getByRole('checkbox', { name: 'Eggs' })).toBeChecked()
+    const milk = screen.getByRole('checkbox', { name: 'Milk' })
+    expect(milk).not.toBeChecked()
+    expect(milk).toHaveStyle({ minHeight: 48 })
+    await user.press(milk)
+    expect(onCheckedChange).toHaveBeenCalledWith(true)
+  })
+
+  it('can be written, checked off and removed, each with its name, and says what is wrong', async () => {
+    const actions = { onChangeText: jest.fn(), onCheckedChange: jest.fn(), onRemove: jest.fn(), onSubmit: jest.fn() }
+    const field = { label: 'Item 1', checkLabel: 'Done: Milk', removeLabel: 'Remove Milk', value: 'Milk', checked: false, ...actions }
+    await renderInApp(<ChecklistItemField {...field} error="It is too long." />)
+    expect(screen.getByRole('alert')).toHaveTextContent('It is too long.')
+    await user.type(screen.getByLabelText('Item 1'), '!', { submitEditing: true })
+    expect(actions.onChangeText).toHaveBeenCalled()
+    expect(actions.onSubmit).toHaveBeenCalledTimes(1)
+    await user.press(screen.getByRole('checkbox', { name: 'Done: Milk' }))
+    expect(actions.onCheckedChange).toHaveBeenCalledWith(true)
+    const remove = screen.getByRole('button', { name: 'Remove Milk' })
+    expect(remove).toHaveStyle({ width: 48, height: 48 })
+    await user.press(remove)
+    expect(actions.onRemove).toHaveBeenCalledTimes(1)
+  })
+
+  it('cannot be used while disabled', async () => {
+    const onRemove = jest.fn()
+    await renderInApp(
+      <ChecklistItemField label="Item 1" checkLabel="Done: Milk" removeLabel="Remove Milk" value="Milk" checked={false} onChangeText={jest.fn()} onCheckedChange={jest.fn()} onRemove={onRemove} disabled />,
+    )
+    expect(screen.getByRole('checkbox', { name: 'Done: Milk' })).toBeDisabled()
+    await user.press(screen.getByRole('button', { name: 'Remove Milk' }))
+    expect(onRemove).not.toHaveBeenCalled()
+  })
+})
+
+it('SuggestionCard asks its question, and holds what can be corrected', async () => {
+  const onDismiss = jest.fn()
+  await renderInApp(
+    <SuggestionCard icon="person" title="Save this contact too?" message="Your memory is already saved.">
+      <TextField label="Name" defaultValue="Charly" />
+      <Button label="Do not save a contact" onPress={onDismiss} />
+    </SuggestionCard>,
+  )
+  expect(screen.getByRole('heading', { name: 'Save this contact too?' })).toBeOnTheScreen()
+  expect(screen.getByLabelText('Name')).toHaveDisplayValue('Charly')
+  await user.press(screen.getByRole('button', { name: 'Do not save a contact' }))
   expect(onDismiss).toHaveBeenCalledTimes(1)
 })
 

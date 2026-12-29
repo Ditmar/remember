@@ -28,6 +28,10 @@
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.RECORD_AUDIO"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS"
       ]
     },
     "web": {
@@ -67,6 +71,12 @@
           "photosPermission": "Recuerda adds the photos you choose to your memories.",
           "cameraPermission": "Recuerda uses the camera only to take the photos you add to your memories.",
           "microphonePermission": "Recuerda listens only while you use the microphone, to write what you say."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Recuerda opens the form of your phone to add a contact only when you ask for it. It does not read your contacts."
         }
       ],
       [

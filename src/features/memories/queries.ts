@@ -56,13 +56,12 @@ export function useDatedMemories() {
   })
 }
 
-/** What there is to do on some days, done or not. */
-export function useDays(range: { from: Date; to: Date } | null) {
+/** What there is on some days: to-dos, done or not, and memories that mention them. */
+export function useDays({ from, to }: { from: Date; to: Date }) {
   const { memories } = useServices()
   return useQuery({
-    queryKey: range ? keys.day(range.from, range.to) : keys.days,
-    queryFn: ({ signal }) => memories.onDays(range!.from, range!.to, signal),
-    enabled: range !== null,
+    queryKey: keys.day(from, to),
+    queryFn: ({ signal }) => memories.onDays(from, to, signal),
   })
 }
 
@@ -88,6 +87,10 @@ export async function rememberChange(client: QueryClient, memory: Memory): Promi
   })
   await refreshLists(client)
 }
+
+/** Asks for a memory again, when it is clear that it changed on another device. */
+export const refreshMemory = (client: QueryClient, id: string): Promise<void> =>
+  client.invalidateQueries({ queryKey: keys.one(id) })
 
 export async function forgetMemory(client: QueryClient, id: string): Promise<void> {
   client.removeQueries({ queryKey: keys.one(id) })

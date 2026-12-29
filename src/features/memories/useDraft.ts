@@ -21,7 +21,12 @@ export function useDraft(key: DraftKey, start: () => Draft) {
     restored,
     changed: isChanged(draft),
     replace,
-    update: (changes: Partial<Draft>) => replace({ ...draft, ...changes }),
+    update: (changes: Partial<Draft>) =>
+      replace({
+        ...draft,
+        ...changes,
+        ...(changes.text !== undefined && changes.text !== draft.text && { writtenAt: new Date().toISOString() }),
+      }),
     discard() {
       drafts.remove(key)
       setRestored(false)

@@ -11,16 +11,23 @@ interface TaskCardProps {
   changingTo?: boolean | undefined
   /** Without it, the card only opens the memory. */
   onCompletedChange?: (completed: boolean) => void
+  /** Without a date of its own, says the one of its words. */
+  showMentioned?: boolean
 }
 
-export function TaskCard({ memory, now, changingTo, onCompletedChange }: TaskCardProps) {
+export function TaskCard({ memory, now, changingTo, onCompletedChange, showMentioned = false }: TaskCardProps) {
   const router = useRouter()
   const { memory: t, dates } = useTexts()
-  const { id, text, task } = memory
+  const { id, text, task, mentionedDate } = memory
   if (!task) return null
   const completedAt = changingTo === true ? now : task.completedAt && new Date(task.completedAt)
   const status = completedAt ? 'completed' : taskStatus(task, now)
-  const due = task.dueAt ? dates.formatDue(new Date(task.dueAt), now) : t.noDate
+  const date = task.dueAt || !showMentioned ? null : mentionedDate
+  const due = task.dueAt
+    ? dates.formatDue(new Date(task.dueAt), now, task.hasTime)
+    : date
+      ? dates.formatDue(new Date(date.at), now, date.hasTime)
+      : t.noDate
   return (
     <ReminderCard
       text={text}

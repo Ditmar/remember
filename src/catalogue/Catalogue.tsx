@@ -6,12 +6,15 @@ import {
   Button,
   type ButtonVariant,
   Checkbox,
+  ChecklistItem,
+  ChecklistItemField,
   CodeField,
   type ColorName,
   ConfirmationDialog,
   DatePicker,
   type Destination,
   DetailChip,
+  SuggestionCard,
   SuggestionChip,
   EmptyState,
   ErrorState,
@@ -264,6 +267,17 @@ function Choices() {
   const [on, setOn] = useState(true)
   const [checked, setChecked] = useState(false)
   const [reminder, setReminder] = useState(false)
+  const [milk, setMilk] = useState({ text: 'Milk', checked: false })
+  const itemField = {
+    label: 'Item 1',
+    placeholder: 'For example, milk',
+    checkLabel: 'Done: Milk',
+    removeLabel: 'Remove Milk',
+    checked: false,
+    onChangeText: nothing,
+    onCheckedChange: nothing,
+    onRemove: nothing,
+  }
   const [view, setView] = useState<'recent' | 'pending'>('recent')
   const [day, setDay] = useState(sampleToday)
   const [today] = useState(() => new Date())
@@ -283,6 +297,33 @@ function Choices() {
           <Checkbox label="Done" checked onCheckedChange={nothing} />
           <Checkbox label="Done" checked onCheckedChange={nothing} disabled />
           <Checkbox label="Done" checked={false} onCheckedChange={nothing} disabled />
+        </Example>
+      </Section>
+      <Section title="Checklist item" use="One thing of a list. The whole row checks it off; the field is only for writing the list.">
+        <Example name="To check off: live, done, long">
+          <ChecklistItem
+            text="Milk"
+            checked={milk.checked}
+            onCheckedChange={(checked) => setMilk({ ...milk, checked })}
+          />
+          <ChecklistItem text="Eggs" checked onCheckedChange={nothing} />
+          <ChecklistItem
+            text="Two kilos of brown sugar, the one from the shop on the corner and not the other one"
+            checked={false}
+            onCheckedChange={nothing}
+          />
+        </Example>
+        <Example name="To write: live, empty, wrong, disabled">
+          <ChecklistItemField
+            {...itemField}
+            value={milk.text}
+            onChangeText={(text) => setMilk({ ...milk, text })}
+            checked={milk.checked}
+            onCheckedChange={(checked) => setMilk({ ...milk, checked })}
+          />
+          <ChecklistItemField {...itemField} value="" />
+          <ChecklistItemField {...itemField} value="Milk" error="It is too long. Remove 3 characters." />
+          <ChecklistItemField {...itemField} value="Milk" disabled />
         </Example>
       </Section>
       <Section title="Setting row" use="The whole row can be pressed.">
@@ -421,6 +462,23 @@ function Chips() {
           />
         </Example>
       </Section>
+      <Section
+        title="Suggestion card"
+        use="What the app offers to do after saving. It can be corrected, and dismissing it takes one tap."
+      >
+        <Example name="With fields to correct">
+          <SuggestionCard
+            icon="person"
+            title="Save this contact too?"
+            message="Your memory is already saved. Check this before going on."
+          >
+            <TextField label="Name" defaultValue="Charly" />
+            <TextField label="Phone" defaultValue="+59175732654" />
+            <Button label="Save contact" onPress={nothing} />
+            <Button variant="text" label="Do not save a contact" onPress={nothing} />
+          </SuggestionCard>
+        </Example>
+      </Section>
       <Section title="Detail chip" use="Details that people add by hand. The app never fills them in.">
         <Example name="Empty" row>
           {kinds.map(({ kind }) => (
@@ -496,6 +554,7 @@ function Cards() {
             bestMatch
             text="I lent my ladder to Carlos on Sunday"
             highlights={[{ start: 20, end: 26 }]}
+            date="Sunday, Nov 8"
             savedOn="Nov 8"
             savedTime="6:20 PM"
             photo={samplePhoto}

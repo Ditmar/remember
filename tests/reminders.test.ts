@@ -1,3 +1,4 @@
+import { addDays, atTime, endOfDay } from '@/domain/dates'
 import type { Memory } from '@/domain/memory'
 import { type Alert, alertsFor, MAX_ALERTS, type Permission, type Phone } from '@/reminders/alerts'
 import { Reminders } from '@/reminders/reminders'
@@ -8,11 +9,13 @@ const inHours = (hours: number) => new Date(Date.now() + hours * HOUR).toISOStri
 const memory = (id: string, dueAt: string | null, changes: Partial<Memory> = {}): Memory => ({
   id,
   photos: [],
+  checklist: [],
+  mentionedDate: null,
   text: `Memory ${id}`,
   person: null,
   place: null,
   item: null,
-  task: { dueAt, completedAt: null },
+  task: { dueAt, hasTime: dueAt !== null, completedAt: null },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...changes,
@@ -78,7 +81,7 @@ describe('what gets an alert', () => {
       memory('soon', at(5)),
       memory('past', at(-5)),
       memory('undated', null),
-      memory('done', at(5), { task: { dueAt: at(5), completedAt: at(-1) } }),
+      memory('done', at(5), { task: { dueAt: at(5), hasTime: true, completedAt: at(-1) } }),
       memory('note', null, { task: null }),
     ]
     expect(alertsFor('ana', memories, now, english.title).map(({ id }) => id)).toEqual(['soon', 'later'])
@@ -89,6 +92,33 @@ describe('what gets an alert', () => {
     const alerts = alertsFor('ana', memories, now, english.title)
     expect(alerts).toHaveLength(MAX_ALERTS)
     expect(alerts[0]?.id).toBe('99')
+  })
+
+  it('is at nine in the morning without a time, and none once that has passed', () => {
+    const today = new Date(2026, 10, 9)
+    const day = (id: string, date: Date, completedAt: string | null = null) =>
+      memory(id, null, { task: { dueAt: endOfDay(date).toISOString(), hasTime: false, completedAt } })
+    const memories = [
+      memory('at ten', atTime(addDays(today, 1), 10, 0).toISOString()),
+      day('today', today),
+      day('tomorrow', addDays(today, 1)),
+      day('done', addDays(today, 1), today.toISOString()),
+    ]
+    const alerts = (now: Date) => alertsFor('ana', memories, now, english.title).map(({ id, at }) => [id, at])
+    const nine = (date: Date) => atTime(date, 9, 0).getTime()
+    const later = [['tomorrow', nine(addDays(today, 1))], ['at ten', atTime(addDays(today, 1), 10, 0).getTime()]]
+    expect(alerts(atTime(today, 8, 59))).toEqual([['today', nine(today)], ...later])
+    expect(alerts(atTime(today, 9, 0))).toEqual(later)
+  })
+
+  it('keeps to the limit, by when each one warns and not by its date', () => {
+    const today = new Date(2026, 10, 9)
+    const timed = Array.from({ length: MAX_ALERTS }, (_, index) => memory(String(index), atTime(today, 10, index % 60).toISOString()))
+    const day = memory('day', null, { task: { dueAt: endOfDay(today).toISOString(), hasTime: false, completedAt: null } })
+    const alerts = alertsFor('ana', [...timed, day], atTime(today, 8, 0), english.title)
+    expect(alerts).toHaveLength(MAX_ALERTS)
+    expect(alerts[0]?.id).toBe('day')
+    expect(new Set(alerts.map(({ id }) => id)).size).toBe(MAX_ALERTS)
   })
 
   it('shortens a long text without breaking an emoji', () => {
@@ -183,6 +213,25 @@ describe('the alerts of the phone', () => {
     reminders.update('ana', [memory('pending', inHours(-1)), memory('moved', inHours(3))])
     await settle()
     expect([...phone.shown.keys()]).toEqual(['pending'])
+  })
+})
+
+describe('one without a time that already arrived', () => {
+  afterEach(() => jest.useRealTimers())
+
+  it('stays on the list of the phone during its day', async () => {
+    const today = new Date(2026, 10, 9)
+    jest.useFakeTimers({ now: atTime(today, 12, 0), doNotFake: ['setTimeout'] })
+    const { phone, reminders } = await open()
+    const day = memory('day', null, { task: { dueAt: endOfDay(today).toISOString(), hasTime: false, completedAt: null } })
+    phone.shown.set('day', { id: 'day', owner: 'ana', title: '', text: '', at: atTime(today, 9, 0).getTime() })
+    reminders.update('ana', [day])
+    await settle()
+    expect([...phone.shown.keys()]).toEqual(['day'])
+    expect(phone.ids).toEqual([])
+    reminders.update('ana', [{ ...day, task: { ...day.task!, completedAt: today.toISOString() } }])
+    await settle()
+    expect(phone.shown.size).toBe(0)
   })
 })
 

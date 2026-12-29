@@ -1,4 +1,4 @@
-import { type Memory, taskStatus } from '@/domain/memory'
+import { alertTime, type Memory } from '@/domain/memory'
 
 /** A notification for one memory. It has the id of the memory, so there is never more than one for each. */
 export interface Alert {
@@ -48,14 +48,13 @@ export interface AlertWords {
   channel: string
 }
 
-/** The alerts for what is pending: only the dates to come, the soonest first. */
+/** The alerts for what is pending: only those whose time has not passed, the soonest first. */
 export function alertsFor(owner: string, memories: readonly Memory[], now: Date, title: string): Alert[] {
   return memories
-    .flatMap(({ id, text, task }) =>
-      task?.dueAt && taskStatus(task, now) === 'pending'
-        ? [{ id, owner, title, text: shorten(text), at: Date.parse(task.dueAt) }]
-        : [],
-    )
+    .flatMap(({ id, text, task }) => {
+      const at = task && !task.completedAt ? alertTime(task) : null
+      return at && at > now ? [{ id, owner, title, text: shorten(text), at: at.getTime() }] : []
+    })
     .sort((a, b) => a.at - b.at)
     .slice(0, MAX_ALERTS)
 }

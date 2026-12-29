@@ -3,6 +3,7 @@ import type { ThemePreference } from '@/design-system'
 import { AccountApi } from './api/account'
 import { createHttp } from './api/http'
 import { MemoriesApi } from './api/memories'
+import { contacts } from './contacts/editor'
 import { Flags } from './flags/flags'
 import { Language } from './language/language'
 import { photos } from './photos/photos'
@@ -46,7 +47,13 @@ export function createServices(baseUrl: string) {
     language,
     voice: new Voice(recognizer, language),
     photos,
-    memories: new MemoriesApi(session.send, language.code),
+    contacts,
+    memories: new MemoriesApi(
+      session.send,
+      language.code,
+      () => (flags.isOn('suggestions') ? { region: getLocales()[0]?.regionCode ?? null } : null),
+      () => flags.isOn('mentionedDates'),
+    ),
     theme: {
       async get(): Promise<ThemePreference> {
         const saved = await deviceStorage.get(THEME).catch(() => null)

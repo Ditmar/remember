@@ -1,11 +1,15 @@
 import * as Crypto from 'expo-crypto'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
+import { Keyboard } from 'react-native'
 import { Button, Notice } from '@/design-system'
 import { emptyDraft } from '@/domain/draft'
-import { useTexts } from '@/ui/ServicesProvider'
+import type { Memory } from '@/domain/memory'
+import type { Suggestion } from '@/domain/suggestions'
+import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
+import { possibleSuggestion, SuggestionScreen } from '../suggestions/SuggestionScreen'
 import { FormTitle, MemoryForm } from './MemoryForm'
 import { useDraft } from './useDraft'
 
@@ -13,10 +17,16 @@ import { useDraft } from './useDraft'
 export function NewMemoryScreen({ add }: { add?: 'photo' | 'date' | undefined }) {
   const router = useRouter()
   const goBack = useGoBack()
+  const { contacts } = useServices()
   const { show } = useSnackbar()
   const { form: t } = useTexts()
   const [copy, setCopy] = useState(0)
   const form = useDraft('new', () => emptyDraft(Crypto.randomUUID()))
+  /** Something to offer once it is saved. It is never kept on the device. */
+  const [offer, setOffer] = useState<{ memory: Memory; suggestion: Suggestion } | null>(null)
+  const finish = () => router.dismissTo('/')
+
+  if (offer) return <SuggestionScreen {...offer} onDone={finish} />
   return (
     <MemoryForm
       // The fields start again when the draft is discarded.
@@ -30,12 +40,15 @@ export function NewMemoryScreen({ add }: { add?: 'photo' | 'date' | undefined })
         if (form.changed) show({ tone: 'success', message: t.draftKept }, { onNextScreen: true })
         goBack()
       }}
-      onSaved={(_, lost) => {
+      onSaved={({ saved, lost, suggestions }) => {
+        const suggestion = possibleSuggestion(suggestions, saved, contacts)
         show(
           lost > 0 ? { tone: 'warning', message: t.photos.lost(lost) } : { tone: 'success', message: t.saved },
-          { onNextScreen: true },
+          { onNextScreen: !suggestion },
         )
-        router.dismissTo('/')
+        if (!suggestion) return finish()
+        Keyboard.dismiss()
+        setOffer({ memory: saved, suggestion })
       }}
     >
       <FormTitle>{t.heading}</FormTitle>

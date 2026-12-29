@@ -1,4 +1,4 @@
-import type { Memory } from '@/domain/memory'
+import { alertTime, type Memory } from '@/domain/memory'
 import type { KeptData } from '@/session/session'
 import type { Storage } from '@/storage/storage'
 import { type Alert, type AlertKey, type AlertWords, alertsFor, type Permission, type Phone } from './alerts'
@@ -167,7 +167,11 @@ export class Reminders implements KeptData {
   private async tidy(): Promise<void> {
     if (this.changed || this.owner === null || this.getStatus() === 'unsupported') return
     const soon = Date.now() + 60_000
-    const due = this.memories?.filter(({ task }) => task?.dueAt && !task.completedAt && Date.parse(task.dueAt) <= soon)
+    // By when it warns: one without a time arrives long before its day ends.
+    const due = this.memories?.filter(({ task }) => {
+      const at = task && !task.completedAt ? alertTime(task) : null
+      return at && at.getTime() <= soon
+    })
     const matters = ({ id, owner }: AlertKey) =>
       owner === this.owner && (!due || due.some((memory) => memory.id === id))
     for (const alert of await this.phone.arrived()) {

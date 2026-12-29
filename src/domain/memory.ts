@@ -1,3 +1,6 @@
+import { type ChecklistEntry, type ChecklistItem, entriesOf, isSameChecklist } from './checklist'
+import { atTime } from './dates'
+
 /** A memory as the API returns it. Dates are ISO strings, in UTC. */
 export interface Memory {
   id: string
@@ -9,9 +12,22 @@ export interface Memory {
   task: Task | null
   /** The oldest first. */
   photos: Photo[]
+  /**
+   * In the order of the person. Null if the API is from before lists: it knows
+   * neither them nor dates without a time, and refuses both.
+   */
+  checklist: ChecklistItem[] | null
+  /** The day that its words are about, only to find it. Null too for memories from before the app sent it. */
+  mentionedDate: NoteDate | null
   createdAt: string
   /** Sent back exactly as received when editing. */
   updatedAt: string
+}
+
+/** Without a time, `at` is the last millisecond of the day. It is not something to do, and the phone does not warn about it. */
+export interface NoteDate {
+  at: string
+  hasTime: boolean
 }
 
 export interface Photo {
@@ -23,8 +39,14 @@ export interface Photo {
 /** The same limit as the API. */
 export const MAX_PHOTOS = 4
 
-export interface Task {
+export interface Due {
+  /** Without a time, the last millisecond of the day, so that it is not overdue before. */
   dueAt: string | null
+  /** False when only the day matters, and always without a date. */
+  hasTime: boolean
+}
+
+export interface Task extends Due {
   completedAt: string | null
 }
 
@@ -34,7 +56,8 @@ export interface MemoryContent {
   person: string | null
   place: string | null
   item: string | null
-  task: { dueAt: string | null } | null
+  task: Due | null
+  checklist: ChecklistEntry[]
 }
 
 export type MemoryChanges = Partial<MemoryContent>
@@ -51,9 +74,37 @@ export function taskStatus(task: Task, now: Date): TaskStatus {
   return task.dueAt && new Date(task.dueAt) <= now ? 'overdue' : 'pending'
 }
 
+/** When the phone warns about something with a day and no time: at nine in the morning. */
+const MORNING = 9
+
+/** When the phone warns about a to-do, whether it has passed or not. Null without a date. */
+export function alertTime({ dueAt, hasTime }: Due): Date | null {
+  if (!dueAt) return null
+  const due = new Date(dueAt)
+  return hasTime ? due : atTime(due, MORNING, 0)
+}
+
+/** The date a memory is about: the one of its to-do or, without it, the one that its words mention. */
+export function dateOf({ task, mentionedDate }: Memory): NoteDate | null {
+  return task?.dueAt ? { at: task.dueAt, hasTime: task.hasTime } : mentionedDate
+}
+
+/** The phone still has something to warn about. */
+export function isToCome({ task }: Memory, now: Date): boolean {
+  const at = task && !task.completedAt ? alertTime(task) : null
+  return at !== null && at > now
+}
+
 /** The part of a memory that people write. */
-export function contentOf({ text, person, place, item, task }: Memory): MemoryContent {
-  return { text, person, place, item, task: task && { dueAt: task.dueAt } }
+export function contentOf({ text, person, place, item, task, checklist }: Memory): MemoryContent {
+  return {
+    text,
+    person,
+    place,
+    item,
+    task: task && { dueAt: task.dueAt, hasTime: task.hasTime },
+    checklist: entriesOf(checklist ?? []),
+  }
 }
 
 /** Only what differs, so that nothing else is overwritten on the server. */
@@ -63,14 +114,15 @@ export function changesBetween(before: MemoryContent, after: MemoryContent): Mem
   for (const name of detailNames) {
     if (after[name] !== before[name]) changes[name] = after[name]
   }
-  const sameTask =
-    before.task && after.task ? sameInstant(before.task.dueAt, after.task.dueAt) : before.task === after.task
+  const sameTask = before.task && after.task ? isSameDue(before.task, after.task) : before.task === after.task
   if (!sameTask) changes.task = after.task
+  if (!isSameChecklist(before.checklist, after.checklist)) changes.checklist = after.checklist
   return changes
 }
 
 export const hasChanges = (changes: MemoryChanges) => Object.keys(changes).length > 0
 
-function sameInstant(a: string | null, b: string | null): boolean {
-  return a === b || (a !== null && b !== null && Date.parse(a) === Date.parse(b))
+function isSameDue(a: Due, b: Due): boolean {
+  if (a.dueAt === null || b.dueAt === null) return a.dueAt === b.dueAt
+  return Date.parse(a.dueAt) === Date.parse(b.dueAt) && a.hasTime === b.hasTime
 }

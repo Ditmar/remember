@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Keyboard } from 'react-native'
 import { DatePicker, SuggestionChip } from '@/design-system'
-import { withDay } from '@/domain/dates'
+import { endOfDay, withDay } from '@/domain/dates'
+import type { Due } from '@/domain/memory'
 import { findMentionedDate } from '@/domain/mentionedDate'
 import { useTexts } from '@/ui/ServicesProvider'
 import { useDebounced } from '@/ui/useDebounced'
@@ -15,7 +16,9 @@ interface DateSuggestionProps {
   /** When the words were written, which says what "tomorrow" was. */
   writtenAt: Date
   now: Date
-  onChoose: (dueAt: string) => void
+  /** Whether a day can be left without a time. If not, it gets one that has not passed. */
+  dayOnly: boolean
+  onChoose: (due: Due) => void
   disabled: boolean
 }
 
@@ -24,7 +27,7 @@ interface DateSuggestionProps {
  * the calendar on that day, to confirm it or choose another. It is never
  * applied by itself: "en la mañana" may not mean tomorrow.
  */
-export function DateSuggestion({ text, dueAt, language, writtenAt, now, onChoose, disabled }: DateSuggestionProps) {
+export function DateSuggestion({ text, dueAt, language, writtenAt, now, dayOnly, onChoose, disabled }: DateSuggestionProps) {
   const { form, dates } = useTexts()
   const t = form.suggestion
   // While the person writes, it would change at each letter.
@@ -36,7 +39,7 @@ export function DateSuggestion({ text, dueAt, language, writtenAt, now, onChoose
   const key = found && `${found.words.toLowerCase()} ${found.date.toISOString()}`
   if (dueAt || !found || !key || dismissed.includes(key)) return null
 
-  const when = found.hasTime ? dates.formatDue(found.date, now) : dates.formatDueDay(found.date, now)
+  const when = dates.formatDue(found.date, now, found.hasTime)
   return (
     <>
       <SuggestionChip
@@ -58,8 +61,10 @@ export function DateSuggestion({ text, dueAt, language, writtenAt, now, onChoose
         onConfirm={(day) => {
           setChoosing(false)
           setDismissed([...dismissed, key])
-          // The time that was written stays, on the day that was chosen.
-          onChoose(withDay(found.date, day, now).toISOString())
+          // The time that was written stays, on the day that was chosen. None is made up.
+          const hasTime = found.hasTime || !dayOnly
+          const date = hasTime ? withDay(found.date, day, now) : endOfDay(day)
+          onChoose({ dueAt: date.toISOString(), hasTime })
         }}
         onCancel={() => setChoosing(false)}
       />

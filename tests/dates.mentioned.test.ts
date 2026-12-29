@@ -65,7 +65,7 @@ describe('a date in the words of the person', () => {
 describe('the day a question asks about', () => {
   const day = (month: number, date: number) => at(month, date, 0)
   const asked = (question: string, language = 'es') => {
-    const found = findAskedDay(question, language, now)
+    const found = findAskedDay(question, language, now, 1)
     return found && [found.words, found.from, found.to]
   }
 

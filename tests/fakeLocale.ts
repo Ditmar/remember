@@ -22,7 +22,7 @@ class FakeLocale {
 
   readonly module = {
     getLocales: () =>
-      this.languages.map((languageTag) => ({ languageTag, languageCode: languageTag.split('-')[0] }) as Locale),
+      this.languages.map((languageTag) => ({ languageTag, languageCode: languageTag.split('-')[0], regionCode: languageTag.split('-')[1] ?? null }) as Locale),
     getCalendars: () => [
       { uses24hourClock: this.uses24hourClock, firstWeekday: this.firstWeekday, timeZone: null } as unknown as Calendar,
     ],

@@ -12,6 +12,10 @@ const defaults = {
   emailVerification: true,
   /** Photos can be added to memories. Off until the API says it can keep them. */
   photos: false,
+  /** The date that the words of a memory mention is sent with it, to find it by its day. Off until the API says it knows it. */
+  mentionedDates: false,
+  /** After saving a memory, what can be done with it is offered. */
+  suggestions: false,
 }
 
 export type Flag = keyof typeof defaults

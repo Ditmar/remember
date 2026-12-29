@@ -4,7 +4,8 @@
     "NSCameraUsageDescription": "Recuerda usa la cámara solo para tomar las fotos que agregas a tus recuerdos.",
     "NSPhotoLibraryUsageDescription": "Recuerda agrega a tus recuerdos las fotos que eliges.",
     "NSMicrophoneUsageDescription": "Recuerda escucha solo mientras usas el micrófono, para escribir lo que dices.",
-    "NSSpeechRecognitionUsageDescription": "Recuerda convierte lo que dices en texto, para que no tengas que escribirlo."
+    "NSSpeechRecognitionUsageDescription": "Recuerda convierte lo que dices en texto, para que no tengas que escribirlo.",
+    "NSContactsUsageDescription": "Recuerda abre el formulario de tu teléfono para agregar un contacto solo cuando tú lo pides. No lee tus contactos."
   },
   "android": {
     "app_name": "Recuerda"

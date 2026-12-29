@@ -28,6 +28,15 @@ it('follows the API, and tells whoever is listening', async () => {
   expect(listener).toHaveBeenCalled()
 })
 
+it('makes no suggestions until the API says so', async () => {
+  const { flags } = open()
+  await flags.refresh()
+  expect(flags.isOn('suggestions')).toBe(false)
+  api.flags.suggestions = true
+  await flags.refresh()
+  expect(flags.isOn('suggestions')).toBe(true)
+})
+
 it('remembers the last answer for when there is no connection', async () => {
   const first = open()
   api.flags.emailVerification = false

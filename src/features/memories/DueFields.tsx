@@ -2,19 +2,23 @@ import { useState } from 'react'
 import { Keyboard } from 'react-native'
 import { Button, DatePicker, Notice, SettingRow, TimePicker } from '@/design-system'
 import { ReminderHint } from '../reminders/ReminderHint'
-import { atTime, withDay } from '@/domain/dates'
+import { atTime, endOfDay, withDay } from '@/domain/dates'
+import { moveDue } from '@/domain/draft'
+import type { Due } from '@/domain/memory'
 import { useTexts } from '@/ui/ServicesProvider'
 
 interface DueFieldsProps {
-  dueAt: string | null
-  onChange: (dueAt: string | null) => void
+  due: Due
+  onChange: (due: Due) => void
+  /** Whether it can be left without a time. */
+  dayOnly: boolean
   now: Date
   error?: string | undefined
   disabled: boolean
 }
 
 /** The date of a to-do, which is optional. The time appears once there is a date. */
-export function DueFields({ dueAt, onChange, now, error, disabled }: DueFieldsProps) {
+export function DueFields({ due: { dueAt, hasTime }, onChange, dayOnly, now, error, disabled }: DueFieldsProps) {
   const { form: t, dates } = useTexts()
   const [choosing, setChoosing] = useState<'date' | 'time' | null>(null)
   const due = dueAt ? new Date(dueAt) : null
@@ -23,10 +27,11 @@ export function DueFields({ dueAt, onChange, now, error, disabled }: DueFieldsPr
     Keyboard.dismiss()
     setChoosing(picker)
   }
-  const choose = (date: Date) => {
-    onChange(date.toISOString())
+  const choose = (chosen: Due) => {
+    onChange(chosen)
     setChoosing(null)
   }
+  const at = (date: Date): Due => ({ dueAt: date.toISOString(), hasTime: true })
   return (
     <>
       <SettingRow
@@ -36,7 +41,18 @@ export function DueFields({ dueAt, onChange, now, error, disabled }: DueFieldsPr
         onPress={() => open('date')}
         disabled={disabled}
       />
-      {due && (
+      {due && dayOnly && (
+        <SettingRow
+          title={t.withTime}
+          helper={t.withTimeHelper}
+          value={hasTime}
+          onValueChange={(on) =>
+            onChange(on ? at(withDay(null, due, now)) : { dueAt: endOfDay(due).toISOString(), hasTime: false })
+          }
+          disabled={disabled}
+        />
+      )}
+      {due && hasTime && (
         <SettingRow
           icon="clock"
           title={dates.formatTime(due)}
@@ -45,14 +61,21 @@ export function DueFields({ dueAt, onChange, now, error, disabled }: DueFieldsPr
           disabled={disabled}
         />
       )}
-      {due && due > now && <ReminderHint />}
+      {due && due > now && <ReminderHint due={{ dueAt, hasTime }} now={now} />}
       {error !== undefined && <Notice tone="error" title={t.checkDate} message={error} />}
-      {due && <Button variant="text" label={t.removeDate} onPress={() => onChange(null)} disabled={disabled} />}
+      {due && (
+        <Button
+          variant="text"
+          label={t.removeDate}
+          onPress={() => onChange({ dueAt: null, hasTime: true })}
+          disabled={disabled}
+        />
+      )}
       <DatePicker
         visible={choosing === 'date'}
         value={due}
         min={now}
-        onConfirm={(day) => choose(withDay(due, day, now))}
+        onConfirm={(day) => choose(moveDue({ dueAt, hasTime }, day, now))}
         onCancel={() => setChoosing(null)}
       />
       {due && (
@@ -60,7 +83,7 @@ export function DueFields({ dueAt, onChange, now, error, disabled }: DueFieldsPr
           visible={choosing === 'time'}
           hours={due.getHours()}
           minutes={due.getMinutes()}
-          onConfirm={(hours, minutes) => choose(atTime(due, hours, minutes))}
+          onConfirm={(hours, minutes) => choose(at(atTime(due, hours, minutes)))}
           onCancel={() => setChoosing(null)}
         />
       )}

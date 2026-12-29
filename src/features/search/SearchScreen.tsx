@@ -14,20 +14,28 @@ import {
   makeStyles,
 } from '@/design-system'
 import { explain } from '@/domain/errors'
+import { dateOf } from '@/domain/memory'
+import { findAskedDay } from '@/domain/mentionedDate'
 import { AppScreen } from '@/ui/AppScreen'
-import { useTexts } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useSearch } from '../memories/queries'
 import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
-import { DayTasks } from './DayTasks'
+import { DayMemories } from './DayMemories'
 
 export function SearchScreen() {
-  const { search: t } = useTexts()
+  const { search: t, locale } = useTexts()
+  const { language } = useServices()
   const now = useNow()
   const [text, setText] = useState('')
   const [question, setQuestion] = useState('')
+
+  const asked = findAskedDay(question, language.code(), now, locale.firstWeekday)
+  // Without the dates of the words, the day has only some of the answers: everything is searched, as it was asked.
+  const isDating = useFlag('mentionedDates')
+  const searched = asked && isDating ? asked.rest : question
 
   const voice = useVoice({
     written: '',
@@ -60,8 +68,8 @@ export function SearchScreen() {
         <Examples onAsk={ask} />
       ) : (
         <>
-          <DayTasks question={question} now={now} />
-          <Results question={question} onCancel={() => setQuestion('')} />
+          {asked && <DayMemories asked={asked} now={now} alone={searched === ''} />}
+          {searched !== '' && <Results question={searched} onCancel={() => setQuestion('')} />}
         </>
       )}
     </AppScreen>
@@ -131,18 +139,23 @@ function Results({ question, onCancel }: { question: string; onCancel: () => voi
           <Text variant="label" color="muted" role="status" aria-live="polite">
             {t.related(results.length)}
           </Text>
-          {results.map(({ memory: { id, text, photos, createdAt }, highlights }, index) => (
-            <SearchResultCard
-              key={id}
-              bestMatch={index === 0}
-              text={text}
-              highlights={highlights}
-              savedOn={dates.formatDay(new Date(createdAt), now)}
-              savedTime={dates.formatTime(new Date(createdAt))}
-              {...(photos[0] && { photo: { uri: photos[0].url } })}
-              onPress={() => router.push({ pathname: '/memory/[id]', params: { id } })}
-            />
-          ))}
+          {results.map(({ memory, highlights }, index) => {
+            const { id, text, photos, createdAt } = memory
+            const date = dateOf(memory)
+            return (
+              <SearchResultCard
+                key={id}
+                bestMatch={index === 0}
+                text={text}
+                highlights={highlights}
+                {...(date && { date: dates.formatDate(new Date(date.at), now, date.hasTime) })}
+                savedOn={dates.formatDay(new Date(createdAt), now)}
+                savedTime={dates.formatTime(new Date(createdAt))}
+                {...(photos[0] && { photo: { uri: photos[0].url } })}
+                onPress={() => router.push({ pathname: '/memory/[id]', params: { id } })}
+              />
+            )
+          })}
           <Text variant="small" color="muted">
             {t.exact}
           </Text>

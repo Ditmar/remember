@@ -187,13 +187,13 @@ describe('signing out', () => {
 })
 
 describe('saving', () => {
-  const content = { text: 'I lent my ladder', person: null, place: null, item: null, task: null }
+  const content = { text: 'I lent my ladder', person: null, place: null, item: null, task: null, checklist: [] }
 
   it('can be tried again without repeating the memory, and with the latest text', async () => {
     const { memories } = await signIn()
     api.loseNextAnswer = true
     expect(await failure(memories.create('one', content))).toMatchObject({ code: 'offline' })
-    const saved = await memories.create('one', { ...content, text: 'I lent my ladder to Carlos' })
+    const { saved } = await memories.create('one', { ...content, text: 'I lent my ladder to Carlos' })
     expect(saved.text).toBe('I lent my ladder to Carlos')
     expect([...api.memories.values()].map((memory) => memory.text)).toEqual(['I lent my ladder to Carlos'])
   })

@@ -1,6 +1,6 @@
-import { addDays, atTime, datesIn, isSameDay, withDay } from '@/domain/dates'
+import { addDays, atTime, datesIn, endOfDay, isSameDay, withDay } from '@/domain/dates'
 import { dueGroup, groupByDay, groupByDue, isDueOn, markDays } from '@/domain/lists'
-import type { Memory } from '@/domain/memory'
+import { alertTime, type Memory, taskStatus } from '@/domain/memory'
 import { en } from '@/language/words/en'
 import { es } from '@/language/words/es'
 
@@ -16,6 +16,8 @@ const everyDay = Array.from({ length: 731 }, (_, index) => new Date(2026, 0, 1 +
 const memory = (changes: Partial<Memory>): Memory => ({
   id: String(Math.random()),
   photos: [],
+  checklist: [],
+  mentionedDate: null,
   text: 'Return the book',
   person: null,
   place: null,
@@ -25,7 +27,7 @@ const memory = (changes: Partial<Memory>): Memory => ({
   updatedAt: new Date(2026, 10, 9, 10).toISOString(),
   ...changes,
 })
-const due = (date: Date | null) => memory({ task: { dueAt: date && date.toISOString(), completedAt: null } })
+const due = (date: Date | null) => memory({ task: { dueAt: date && date.toISOString(), hasTime: date !== null, completedAt: null } })
 
 describe(`in ${zone}`, () => {
   it('knows yesterday, today and tomorrow on every day of two years', () => {
@@ -72,6 +74,25 @@ describe(`in ${zone}`, () => {
     expect(list.filter((memory) => isDueOn(memory, new Date(2026, 10, 12, 18)))).toEqual([list[2]])
   })
 
+  it('ends each day right before the next one, whatever its hours', () => {
+    for (const day of everyDay) {
+      const end = endOfDay(day)
+      expect(isSameDay(end, day)).toBe(true)
+      expect(new Date(end.getTime() + 1)).toEqual(addDays(day, 1))
+      const task = { dueAt: end.toISOString(), hasTime: false, completedAt: null }
+      const book = memory({ task })
+      // It belongs to its day and is not overdue until it ends.
+      expect(taskStatus(task, atTime(day, 23, 59))).toBe('pending')
+      expect(dueGroup(book, atTime(day, 0, 0))).toBe('today')
+      expect(taskStatus(task, addDays(day, 1))).toBe('overdue')
+      expect(isDueOn(book, day)).toBe(true)
+      expect(isDueOn(book, addDays(day, 1))).toBe(false)
+      expect([...markDays([book], atTime(day, 12, 0)).keys()]).toEqual([addDays(day, 0).getTime()])
+      const alert = alertTime(task)!
+      expect([isSameDay(alert, day), alert.getHours(), alert.getMinutes()]).toEqual([true, 9, 0])
+    }
+  })
+
   it('groups by the day on the device, not by the day in UTC', () => {
     const now = new Date(2026, 10, 9, 12)
     const at = (...time: [number, number, number, number, number]) => memory({ createdAt: new Date(...time).toISOString() })
@@ -106,6 +127,13 @@ it('writes dates for people', () => {
   expect(formatSaved(new Date(2025, 10, 8, 0, 5), now)).toBe('Nov 8, 2025 · 12:05 AM')
   expect(formatDue(new Date(2026, 10, 12, 14, 30), now)).toBe('Thu, Nov 12 · 2:30 PM')
   expect(formatDue(new Date(2027, 0, 5, 9, 0), now)).toBe('Tue, Jan 5, 2027 · 9:00 AM')
+})
+
+it('writes no time when there is none', () => {
+  const now = new Date(2026, 11, 28, 10)
+  const tomorrow = endOfDay(new Date(2026, 11, 29))
+  expect(formatDue(tomorrow, now, false)).toBe('Tomorrow, Tue, Dec 29')
+  expect(datesIn({ locale: 'es-BO', hour12: false }, es.days).formatDue(tomorrow, now, false)).toBe('Mañana, mar, 29 dic')
 })
 
 it('writes dates in Spanish, with the clock of the phone', () => {
