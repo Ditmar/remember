@@ -8,8 +8,11 @@ import {
   type MemoryChanges,
   type MemoryContent,
   type NoteDate,
+  placementOf,
 } from '@/domain/memory'
 import { findNoteDate, noteDateAfterEdit } from '@/domain/mentionedDate'
+import type { SayableKind } from '@/domain/facts'
+import { EVERYONE, isSamePlacement, type Placement } from '@/domain/space'
 import type { Suggestion } from '@/domain/suggestions'
 import type { RequestOptions } from './http'
 import { list, memory, nullable, number, record, string } from './parse'
@@ -56,8 +59,9 @@ export class MemoriesApi {
     private readonly dating: () => boolean = () => false,
   ) {}
 
-  list(filter: MemoryFilter, cursor: string | null, signal?: AbortSignal, limit = 30): Promise<Page> {
-    const query = new URLSearchParams({ status: filter, limit: String(limit), ...(cursor && { cursor }) })
+  /** `space`: null for the personal one, here and in the rest. */
+  list(filter: MemoryFilter, cursor: string | null, signal?: AbortSignal, limit = 30, space: string | null = null): Promise<Page> {
+    const query = new URLSearchParams({ ...(space && { spaceId: space }), status: filter, limit: String(limit), ...(cursor && { cursor }) })
     return this.send({
       method: 'GET',
       path: `/memories?${query}`,
@@ -70,7 +74,7 @@ export class MemoriesApi {
   }
 
   /**
-   * What is pending and has a date, the soonest first. Those that have passed
+   * What is pending in the personal space and has a date, the soonest first. Those that have passed
    * are always there; of those still to warn about, it stops once it has `enough`.
    */
   async listDated(enough: number, signal?: AbortSignal): Promise<Memory[]> {
@@ -92,13 +96,13 @@ export class MemoriesApi {
    * The memories whose date is in [from, to), by time: to-dos, done or not, and
    * those that only mention it. Without the latter, if the API doesn't know them.
    */
-  async onDays(from: Date, to: Date, signal?: AbortSignal): Promise<Memory[]> {
+  async onDays(from: Date, to: Date, signal?: AbortSignal, space: string | null = null): Promise<Memory[]> {
     const isDating = this.dating()
     const [first, last] = isDating ? ['dateFrom', 'dateTo'] : ['dueFrom', 'dueTo']
     const found = new Map<string, Memory>()
     let cursor: string | null = null
     do {
-      const query = new URLSearchParams({ [first!]: from.toISOString(), [last!]: to.toISOString(), limit: '100', ...(cursor && { cursor }) })
+      const query = new URLSearchParams({ ...(space && { spaceId: space }), [first!]: from.toISOString(), [last!]: to.toISOString(), limit: '100', ...(cursor && { cursor }) })
       const page: Pick<Page, 'items' | 'next'> = await this.send({
         method: 'GET',
         path: `/memories?${query}`,
@@ -129,12 +133,12 @@ export class MemoriesApi {
    * What was suggested for other words is forgotten. `writtenAt` says which day
    * "tomorrow" is, if it waited on the device before being sent.
    */
-  async create(id: string, content: MemoryContent, writtenAt = new Date()): Promise<CreatedMemory> {
+  async create(id: string, content: MemoryContent, writtenAt = new Date(), to: Placement = PERSONAL): Promise<CreatedMemory> {
     const region = this.suggesting()?.region
     const { checklist, ...others } = content
     const written = sent({ ...others, ...(checklist.length > 0 && { checklist }) })
     const mentionedDate = this.mentioned((language) => findNoteDate(content.text, language, writtenAt))
-    const body = { id, ...written, language: this.language(), ...(mentionedDate && { mentionedDate }), ...(region && { region }) }
+    const body = { id, ...placed(to), ...written, language: this.language(), ...(mentionedDate && { mentionedDate }), ...(region && { region }) }
     const created = await this.send({
       method: 'POST',
       path: '/memories',
@@ -142,9 +146,13 @@ export class MemoriesApi {
       parse: (answer) => ({ saved: memory(answer), suggestions: this.suggesting() ? suggestionsIn(answer) : [] }),
     })
     const corrections = changesBetween(contentOf(created.saved), content)
-    if (!hasChanges(corrections)) return created
+    const isThere = isSamePlacement(placementOf(created.saved), to)
+    if (!hasChanges(corrections) && isThere) return created
+    const edited = hasChanges(corrections)
+      ? await this.edit(id, corrections, created.saved.updatedAt, { before: created.saved, at: writtenAt })
+      : created.saved
     return {
-      saved: await this.edit(id, corrections, created.saved.updatedAt, { before: created.saved, at: writtenAt }),
+      saved: isThere ? edited : await this.move(id, to, edited.updatedAt),
       suggestions: corrections.text === undefined ? created.suggestions : [],
     }
   }
@@ -168,6 +176,11 @@ export class MemoriesApi {
       updatedAt: seen,
     }
     return this.send({ method: 'PATCH', path: pathOf(id), body, parse: memory })
+  }
+
+  /** To another space, or for other people. Only who wrote it can. */
+  move(id: string, to: Placement, seen: string): Promise<Memory> {
+    return this.send({ method: 'POST', path: `${pathOf(id)}/move`, body: { ...placed(to), updatedAt: seen }, parse: memory })
   }
 
   setCompleted(id: string, completed: boolean): Promise<Memory> {
@@ -195,6 +208,40 @@ export class MemoriesApi {
     return this.send({ method: 'DELETE', path: photoPath(id, photoId), parse: () => undefined })
   }
 
+  /** As with the photos. The name is the one of the file. */
+  addDocument(id: string, { id: documentId, name, type }: { id: string; name: string; type: string }, data: Uint8Array): Promise<void> {
+    return this.send({
+      method: 'PUT',
+      path: `${documentPath(id, documentId)}?${new URLSearchParams({ name })}`,
+      file: { data, type },
+      timeout: 120_000,
+      parse: () => undefined,
+    })
+  }
+
+  removeDocument(id: string, documentId: string): Promise<void> {
+    return this.send({ method: 'DELETE', path: documentPath(id, documentId), parse: () => undefined })
+  }
+
+  /** Reads again a photo or a document that could not be read. */
+  readAgain(id: string, fileId: string): Promise<void> {
+    return this.send({ method: 'POST', path: `${pathOf(id)}/files/${encodeURIComponent(fileId)}/read`, parse: () => undefined })
+  }
+
+  /** `right`: what it should say, if it was wrong. */
+  confirmFact(id: string, factId: string, right?: { value?: string; thing?: string; person?: string }): Promise<Memory> {
+    return this.send({ method: 'POST', path: `${pathOf(id)}/facts/${encodeURIComponent(factId)}/confirm`, ...(right && { body: right }), parse: memory })
+  }
+
+  rejectFact(id: string, factId: string): Promise<Memory> {
+    return this.send({ method: 'POST', path: `${pathOf(id)}/facts/${encodeURIComponent(factId)}/reject`, parse: memory })
+  }
+
+  /** Something that a person knows. It takes the place of what was said before. */
+  sayFact(id: string, kind: SayableKind, value: string): Promise<Memory> {
+    return this.send({ method: 'POST', path: `${pathOf(id)}/facts`, body: { kind, value }, parse: memory })
+  }
+
   remove(id: string): Promise<void> {
     return this.send({ method: 'DELETE', path: pathOf(id), parse: () => undefined })
   }
@@ -209,11 +256,11 @@ export class MemoriesApi {
     }
   }
 
-  search(query: string, signal?: AbortSignal): Promise<SearchResults> {
+  search(query: string, signal?: AbortSignal, space: string | null = null): Promise<SearchResults> {
     return this.send({
       method: 'POST',
       path: '/search',
-      body: { query, limit: 20 },
+      body: { ...(space && { spaceId: space }), query, limit: 20 },
       signal,
       parse: (body) => {
         const { mode, results } = record(body)
@@ -246,5 +293,12 @@ function sent({ task, ...others }: MemoryChanges): object {
   return { ...others, task: { dueAt, ...(dueAt !== null && !hasTime && { hasTime }) } }
 }
 
+const PERSONAL: Placement = { space: null, audience: EVERYONE }
+
+/** An API from before spaces refuses these fields, so they only go when they say something. */
+const placed = ({ space, audience }: Placement): object =>
+  space === null ? {} : { spaceId: space, ...(!isSamePlacement({ space, audience }, { space, audience: EVERYONE }) && { audience }) }
+
 const pathOf = (id: string) => `/memories/${encodeURIComponent(id)}`
+const documentPath = (id: string, documentId: string) => `${pathOf(id)}/documents/${encodeURIComponent(documentId)}`
 const photoPath = (id: string, photoId: string) => `${pathOf(id)}/photos/${encodeURIComponent(photoId)}`

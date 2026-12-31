@@ -124,6 +124,11 @@ function Navigation() {
           <Stack.Screen name="memory/[id]/index" />
           <Stack.Screen name="memory/[id]/edit" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="households" />
+          <Stack.Screen name="household/[id]" />
+          <Stack.Screen name="things" />
+          <Stack.Screen name="thing/[id]" />
+          <Stack.Screen name="loans" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
           <Stack.Screen name="welcome" />

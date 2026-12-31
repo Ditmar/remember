@@ -20,6 +20,7 @@ import { AppScreen } from '@/ui/AppScreen'
 import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useSearch } from '../memories/queries'
+import { SpaceBar } from '../spaces/SpaceBar'
 import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
@@ -53,6 +54,7 @@ export function SearchScreen() {
 
   return (
     <AppScreen tab="search" header={<AppHeader variant="title" title={t.title} />}>
+      <SpaceBar />
       <SearchField
         value={text}
         onChangeText={(next) => {

@@ -8,6 +8,7 @@ import {
   Checkbox,
   ChecklistItem,
   ChecklistItemField,
+  ChoiceChips,
   CodeField,
   type ColorName,
   ConfirmationDialog,
@@ -264,6 +265,8 @@ function Fields() {
 }
 
 function Choices() {
+  const [place, setPlace] = useState('mine')
+  const [people, setPeople] = useState<string[]>(['ana'])
   const [on, setOn] = useState(true)
   const [checked, setChecked] = useState(false)
   const [reminder, setReminder] = useState(false)
@@ -375,6 +378,24 @@ function Choices() {
           }}
           onCancel={() => setChoosing(null)}
         />
+      </Section>
+      <Section title="Choice chips" use="Options that people wrote: their households, or the people in one.">
+        <Example name="One">
+          <ChoiceChips
+            label="Where"
+            options={[{ value: 'mine', label: 'Personal' }, { value: 'home', label: 'Home' }, { value: 'lake', label: 'The house by the lake' }]}
+            value={place}
+            onChange={setPlace}
+          />
+        </Example>
+        <Example name="Several">
+          <ChoiceChips
+            label="Who"
+            options={[{ value: 'ana', label: 'Ana' }, { value: 'luis', label: 'Luis' }]}
+            values={people}
+            onToggle={(one) => setPeople(people.includes(one) ? people.filter((other) => other !== one) : [...people, one])}
+          />
+        </Example>
       </Section>
       <Section title="Segmented control" use="Two or three options, one of them always chosen.">
         <Example name="Two options">

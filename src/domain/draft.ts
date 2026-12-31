@@ -1,6 +1,11 @@
 import { type ChecklistEntry, entriesOf, MAX_ITEM_TEXT, MAX_ITEMS } from './checklist'
 import { endOfDay, withDay } from './dates'
-import { type DetailName, detailNames, type Due, type Memory, type MemoryContent } from './memory'
+import type { MemoryDocument } from './facts'
+import { type DetailName, detailNames, type Due, type Memory, type MemoryContent, placementOf } from './memory'
+import { type Audience, EVERYONE, isSamePlacement, type Placement } from './space'
+
+/** Instead of the space, when nobody can tell where it goes: the person says it. */
+export const ASK = 'ask'
 
 /** What the form holds while someone writes. It is kept on the device until it is saved. */
 export interface Draft {
@@ -20,6 +25,12 @@ export interface Draft {
   checklist: ChecklistEntry[]
   /** The saved ones and the new ones, in order. */
   photos: DraftPhoto[]
+  /** The saved ones and the new ones, in order. */
+  documents: DraftDocument[]
+  /** Where it is saved: the id of a space, null for the personal one, or `ASK`. */
+  space: string | null
+  /** Who sees it there. It says nothing in the personal one. */
+  audience: Audience
   /** Only when editing: the memory as it was when the person started. */
   original: Memory | null
 }
@@ -31,9 +42,19 @@ export interface DraftPhoto {
   uri: string
 }
 
+/** A PDF or an audio. */
+export interface DraftDocument {
+  id: string
+  name: string
+  /** Such as `application/pdf`. Only while it is new. */
+  type: string | null
+  /** On the device, only while it is new. */
+  uri: string | null
+}
+
 /** `checklist` is about the whole list, and `checklist.<id>` about one item. */
 export type DraftErrors = Partial<
-  Record<DetailName | 'text' | 'dueAt' | 'checklist' | `checklist.${string}`, string>
+  Record<DetailName | 'text' | 'dueAt' | 'space' | 'audience' | 'checklist' | `checklist.${string}`, string>
 >
 
 export interface DraftWords {
@@ -41,12 +62,14 @@ export interface DraftWords {
   tooLong: (extra: number) => string
   pastDate: string
   tooManyItems: (most: number) => string
+  noSpace: string
+  noPeople: string
 }
 
 /** The same limits as the API. */
 const limits = { text: 4000, detail: 120 }
 
-export function emptyDraft(id: string): Draft {
+export function emptyDraft(id: string, start: Partial<Pick<Draft, 'space' | 'item'>> = {}): Draft {
   return {
     id,
     text: '',
@@ -59,7 +82,11 @@ export function emptyDraft(id: string): Draft {
     hasTime: true,
     checklist: [],
     photos: [],
+    documents: [],
+    space: null,
+    audience: EVERYONE,
     original: null,
+    ...start,
   }
 }
 
@@ -75,9 +102,13 @@ export function draftOf(memory: Memory): Draft {
     ...dueOf(memory.task),
     checklist: entriesOf(memory.checklist ?? []),
     photos: memory.photos.map(({ id, url }) => ({ id, uri: url })),
+    documents: memory.documents.map(draftDocument),
+    ...placementOf(memory),
     original: memory,
   }
 }
+
+const draftDocument = ({ id, name }: MemoryDocument): DraftDocument => ({ id, name: name ?? '', type: null, uri: null })
 
 /** What a draft holds for a date. */
 export const dueOf = (task: Due | null): Due =>
@@ -113,10 +144,24 @@ export function photoChanges({ photos, original }: Draft): { added: DraftPhoto[]
   }
 }
 
-export const hasPhotoChanges = (draft: Draft) => {
-  const { added, removed } = photoChanges(draft)
-  return added.length > 0 || removed.length > 0
+/** The same, of its documents. */
+export function documentChanges({ documents, original }: Draft): { added: { id: string; name: string; type: string; uri: string }[]; removed: string[] } {
+  const kept = new Set(documents.map(({ id }) => id))
+  return {
+    added: documents.flatMap(({ id, name, type, uri }) =>
+      uri === null || type === null || original?.documents.some((one) => one.id === id) ? [] : [{ id, name, type, uri }]),
+    removed: (original?.documents ?? []).filter(({ id }) => !kept.has(id)).map(({ id }) => id),
+  }
 }
+
+export const hasFileChanges = (draft: Draft) =>
+  [photoChanges(draft), documentChanges(draft)].some(({ added, removed }) => added.length > 0 || removed.length > 0)
+
+export const placementOfDraft = ({ space, audience }: Draft): Placement => ({ space, audience: space === null ? EVERYONE : audience })
+
+/** Whether it goes to another place, or others will see it. */
+export const isMoved = (draft: Draft): boolean =>
+  draft.original !== null && !isSamePlacement(placementOf(draft.original), placementOfDraft(draft))
 
 /** A draft kept on the device, maybe by an app from before photos, lists or dates without a time. */
 export function restoredDraft(kept: Draft): Draft {
@@ -127,6 +172,11 @@ export function restoredDraft(kept: Draft): Draft {
     // That app did not know if the memory had a list. So it is neither shown nor sent, and stays as it is.
     checklist: saved.checklist ?? null,
     mentionedDate: saved.mentionedDate ?? null,
+    shared: saved.shared ?? null,
+    documents: saved.documents ?? [],
+    facts: saved.facts ?? [],
+    warranty: saved.warranty ?? null,
+    conflicts: saved.conflicts ?? [],
     task: saved.task && { ...saved.task, hasTime: saved.task.hasTime ?? saved.task.dueAt !== null },
   }
   return {
@@ -135,6 +185,10 @@ export function restoredDraft(kept: Draft): Draft {
     hasTime: kept.hasTime ?? true,
     checklist: kept.checklist ?? [],
     photos: kept.photos ?? original?.photos.map(({ id, url }) => ({ id, uri: url })) ?? [],
+    documents: kept.documents ?? original?.documents.map(draftDocument) ?? [],
+    // An app from before spaces only had the personal one.
+    space: kept.space ?? null,
+    audience: kept.audience ?? EVERYONE,
     original,
   }
 }
@@ -153,9 +207,9 @@ export function contentOfDraft(draft: Draft): MemoryContent {
   }
 }
 
-export function isEmptyDraft({ text, person, place, item, pending, photos, checklist }: Draft): boolean {
+export function isEmptyDraft({ text, person, place, item, pending, photos, documents, checklist }: Draft): boolean {
   const written = [text, person, place, item, ...checklist.map((entry) => entry.text)].join('')
-  return written.trim() === '' && !pending && photos.length === 0
+  return written.trim() === '' && !pending && photos.length === 0 && documents.length === 0
 }
 
 export function checkDraft(draft: Draft, now: Date, words: DraftWords): DraftErrors {
@@ -170,6 +224,8 @@ export function checkDraft(draft: Draft, now: Date, words: DraftWords): DraftErr
   for (const { id, text } of content.checklist) {
     if (text.length > MAX_ITEM_TEXT) errors[`checklist.${id}`] = words.tooLong(text.length - MAX_ITEM_TEXT)
   }
+  if (draft.space === ASK) errors.space = words.noSpace
+  else if (draft.space !== null && draft.audience.visibility === 'selected' && draft.audience.with.length === 0) errors.audience = words.noPeople
   if (content.checklist.length > MAX_ITEMS) errors.checklist = words.tooManyItems(MAX_ITEMS)
   const dueAt = content.task?.dueAt
   // A date that has passed is fine if it was already there.

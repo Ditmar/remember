@@ -21,6 +21,7 @@ import { dueGroup, type Group, groupByDay, groupByDue, isDueOn, markDays } from 
 import { AppScreen } from '@/ui/AppScreen'
 import { useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
+import { SpaceBar } from '../spaces/SpaceBar'
 import { useMemoryList } from './queries'
 import { SavedCard } from './SavedCard'
 import { TaskCard } from './TaskCard'
@@ -117,6 +118,7 @@ export function MemoriesScreen({ filter, onFilter, view, onView }: MemoriesScree
         onEndReachedThreshold={0.6}
         ListHeaderComponent={
           <View style={styles.header}>
+            <SpaceBar />
             <Text variant="label" color="muted" aria-live="polite">
               {list.isSuccess ? (pending ? t.toDo : t.saved)(list.total) : ' '}
             </Text>

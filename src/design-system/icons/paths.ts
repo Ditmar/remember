@@ -39,6 +39,10 @@ export const shapes = {
     d: 'M3.75 15.75V14.25A3 3 0 0 1 6.75 11.25H11.25A3 3 0 0 1 14.25 14.25V15.75M12 6a3 3 0 1 1-6 0a3 3 0 0 1 6 0Z',
   },
   /** Not in the Figma file yet: drawn to match. */
+  document: { stroke: 1.65, d: 'M6 3H14L19 8V21H6V3ZM14 3V8H19M9 13H16M9 17H16' },
+  /** Not in the Figma file yet: drawn to match. */
+  people: { stroke: 1.65, d: 'M3 20V18A4 4 0 0 1 7 14H11A4 4 0 0 1 15 18V20M12.5 7.5a3.5 3.5 0 1 1-7 0a3.5 3.5 0 0 1 7 0ZM16 4.2a3.5 3.5 0 0 1 0 6.6M18 14.3A4 4 0 0 1 21 18V20' },
+  /** Not in the Figma file yet: drawn to match. */
   item: { stroke: 1.65, d: 'M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3ZM4 7.5L12 12L20 7.5M12 12V21' },
   place: {
     stroke: 1.2375,

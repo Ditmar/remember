@@ -10,6 +10,9 @@ import { photos } from './photos/photos'
 import { phone } from './reminders/phone'
 import { Reminders } from './reminders/reminders'
 import { ServerAlerts } from './reminders/serverAlerts'
+import { SpacesApi } from './api/spaces'
+import { documents } from './files/documents'
+import { CurrentSpace } from './spaces/currentSpace'
 import { Session } from './session/session'
 import { Drafts } from './storage/drafts'
 import { secretStorage } from './storage/secrets'
@@ -42,11 +45,12 @@ export function createServices(baseUrl: string) {
     language: language.appLanguage,
     timeZone: () => getCalendars()[0]?.timeZone ?? null,
   })
+  const currentSpace = new CurrentSpace(deviceStorage)
   const session: Session = new Session({
     http,
     account: new AccountApi(http),
     secrets: secretStorage,
-    kept: [drafts, reminders, serverAlerts],
+    kept: [drafts, reminders, serverAlerts, currentSpace],
   })
   return {
     flags,
@@ -57,6 +61,9 @@ export function createServices(baseUrl: string) {
     language,
     voice: new Voice(recognizer, language),
     photos,
+    documents,
+    currentSpace,
+    spaces: new SpacesApi(session.send),
     contacts,
     memories: new MemoriesApi(
       session.send,

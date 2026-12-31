@@ -1,5 +1,6 @@
 import type { ChecklistEntry, ChecklistItem } from '@/domain/checklist'
-import type { Memory } from '@/domain/memory'
+import type { Memory, Shared } from '@/domain/memory'
+import { type FakeSpace, FakeSpaces, userId } from './fakeSpaces'
 
 interface Call {
   method: string
@@ -46,6 +47,9 @@ export class FakeApi {
   knowsDates = true
   /** The phones that it can warn, by whose they are. */
   readonly devices = new Map<string, Call['body']>()
+  readonly spaces = new FakeSpaces()
+  /** What `GET /loans` answers. */
+  loans: { open: unknown[]; questions: unknown[] } = { open: [], questions: [] }
   /** Emails that someone proved to own. */
   readonly verified = new Set<string>()
   /** Runs before each answer. It can wait, fail or answer in place of the API. */
@@ -92,7 +96,7 @@ export class FakeApi {
   add(owner: string, { task, checklist, ...memory }: NewMemory & { text: string }): FakeMemory {
     const now = this.now()
     const id = `00000000-0000-4000-8000-${String(++this.count).padStart(12, '0')}`
-    const saved = { id, person: null, place: null, item: null, task: withTime(task ?? null), photos: [], mentionedDate: null, createdAt: now, updatedAt: now, ...memory, checklist: checklist ?? [], owner }
+    const saved = { id, person: null, place: null, item: null, task: withTime(task ?? null), photos: [], mentionedDate: null, shared: null, documents: [], facts: [], warranty: null, conflicts: [], createdAt: now, updatedAt: now, ...memory, checklist: checklist ?? [], owner }
     this.memories.set(saved.id, saved)
     return saved
   }
@@ -100,6 +104,20 @@ export class FakeApi {
   edit(id: string, { checklist, ...changes }: Partial<Memory>): void {
     const current = this.memories.get(id)
     if (current) this.memories.set(id, { ...current, ...changes, checklist: checklist ?? current.checklist, updatedAt: this.now() })
+  }
+
+  /** Something that a person of a household saved there, for everyone unless it is said. */
+  addTo(space: FakeSpace, author: string, memory: Omit<NewMemory, 'shared'> & { text: string }, shared: Partial<Shared> = {}): FakeMemory {
+    return this.add(author, { ...memory, shared: { spaceId: space.id, authorId: userId(author), visibility: 'space', with: [], until: null, ...shared } })
+  }
+
+  /** Whether the API would show it to that person. */
+  private sees(email: string, { owner, shared }: FakeMemory): boolean {
+    if (!shared) return owner === email
+    if (!this.spaces.of(email, shared.spaceId)) return false
+    if (owner === email) return true
+    const isOver = shared.until !== null && Date.parse(shared.until) <= Date.now()
+    return !isOver && (shared.visibility === 'space' || (shared.visibility === 'selected' && shared.with.includes(userId(email))))
   }
 
   /** Ends every session, as if someone had closed them all. */
@@ -117,7 +135,7 @@ export class FakeApi {
     const tokens = { accessToken: `access-${number}`, refreshToken: `refresh-${number}` }
     this.access.set(tokens.accessToken, email)
     this.refresh.set(tokens.refreshToken, email)
-    return { ...tokens, expiresIn: 900, user: { id: `user-${email}`, email } }
+    return { ...tokens, expiresIn: 900, user: { id: userId(email), email } }
   }
 
   private now(): string {
@@ -170,6 +188,8 @@ export class FakeApi {
       this.endSessions()
       return { status: 204 }
     }
+    if (/^\/(spaces|invitations)/.test(path)) return this.spaces.answer(owner, this.verified.has(owner), method, path, body)
+    if (path.startsWith('/loans')) return { status: 200, body: this.loans }
     return this.answerMemories(owner, method, path, body, file)
   }
 
@@ -191,9 +211,43 @@ export class FakeApi {
     return { status: 201, body: photo }
   }
 
+  private answerDocuments(memory: FakeMemory, method: string, path: string, file: Call['file']): Answer {
+    const { pathname, searchParams } = new URL(path, 'https://api.test')
+    const id = pathname.split('/')[4]!
+    if (method === 'DELETE') {
+      memory.documents = memory.documents.filter((one) => one.id !== id)
+      return { status: 204 }
+    }
+    if (!this.flags.documents) return error(403, 'feature_off', 'Documents are not available right now.')
+    const kind = file?.type.startsWith('audio/') ? 'audio' : 'document'
+    const document = { id, kind, name: searchParams.get('name'), pages: kind === 'document' ? 2 : null, seconds: null, url: `https://files.test/${id}`, reading: null } as const
+    memory.documents = [...memory.documents, document]
+    return { status: 201, body: document }
+  }
+
+  private answerFacts(memory: FakeMemory, method: string, [factId, action]: string[], body: Call['body']): Answer | null {
+    const { facts } = memory
+    if (method === 'POST' && !factId) {
+      const said = { id: `fact-${++this.count}`, kind: body.kind as string, value: body.value as string, status: 'confirmed', source: { type: 'person', page: null, quote: null } } as const
+      this.edit(memory.id, { facts: [...facts.filter(({ kind }) => kind !== said.kind), said] })
+    } else if (action === 'reject') this.edit(memory.id, { facts: facts.filter(({ id }) => id !== factId) })
+    else if (facts.some(({ id }) => id === factId)) this.edit(memory.id, { facts: facts.map((fact) => (fact.id === factId ? { ...fact, status: 'confirmed' } : fact)) })
+    else return error(404, 'not_found', "We couldn't find that.")
+    return null
+  }
+
+  /** What someone asked for in a body: where it goes and who sees it. Null if they are not there. */
+  private placeOf(email: string, { spaceId, audience }: Call['body']): Shared | null | undefined {
+    if (!spaceId) return null
+    if (!this.spaces.of(email, spaceId as string)) return undefined
+    return { spaceId: spaceId as string, authorId: userId(email), visibility: 'space', with: [], until: null, ...(audience as object) }
+  }
+
   private answerMemories(owner: string, method: string, path: string, body: Call['body'], file: Call['file']): Answer {
+    const space = path.includes('?') ? new URLSearchParams(path.split('?')[1]).get('spaceId') : ((method === 'POST' && path === '/search' && body.spaceId) || null)
+    if (space && !this.spaces.of(owner, space as string)) return error(404, 'not_found', "We couldn't find that space.")
     const mine = [...this.memories.values()]
-      .filter((memory) => memory.owner === owner)
+      .filter((memory) => this.sees(owner, memory) && (memory.shared?.spaceId ?? null) === space)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     const present = ({ owner: _, checklist, task, mentionedDate, ...others }: FakeMemory) => {
       const memory = { ...others, ...(this.knowsDates && { mentionedDate }) }
@@ -237,6 +291,14 @@ export class FakeApi {
       const next = from + 30 < all.length ? String(from + 30) : null
       return { status: 200, body: { items: all.slice(from, from + 30).map(present), next, total: all.length } }
     }
+    if (method === 'GET' && path.startsWith('/things')) {
+      const names = [...new Set(mine.flatMap(({ item }) => item ?? []))]
+      const items = names.map((name) => {
+        const memories = mine.filter(({ item }) => item === name).map(present)
+        return { name, memories, warranty: memories.find(({ warranty }) => warranty)?.warranty ?? null, conflicts: [] }
+      })
+      return { status: 200, body: { items } }
+    }
     if (method === 'POST' && path === '/search') {
       const words = String(body.query).toLowerCase().match(/\p{L}{4,}/gu) ?? []
       const found = mine.filter((memory) => words.some((word) => memory.text.toLowerCase().includes(word)))
@@ -255,9 +317,12 @@ export class FakeApi {
         ...(this.suggestions !== undefined && memory.text === body.text && { suggestions: this.suggestions }),
       })
       if (existing) return { status: 200, body: answer(existing) }
-      const { region: _, task: __, checklist: ___, ...content } = body
+      const shared = this.placeOf(owner, body)
+      if (shared === undefined) return error(404, 'not_found', "We couldn't find that space.")
+      const { region: _, task: __, checklist: ___, spaceId: ____, audience: _____, ...content } = body
       const memory = this.add(owner, {
         ...(content as Partial<Memory>),
+        shared,
         text: body.text as string,
         task: sentTask ? { dueAt: sentTask.dueAt ?? null, hasTime: sentTask.hasTime ?? true, completedAt: null } : null,
         checklist: listOf([]) ?? [],
@@ -265,10 +330,21 @@ export class FakeApi {
       return { status: 201, body: answer(memory) }
     }
 
-    const [, , id = '', action, photoId = ''] = path.split('/')
+    const [, , id = '', action, photoId = '', last = ''] = path.split('/')
     const memory = this.memories.get(id)
-    if (!memory || memory.owner !== owner) return error(404, 'not_found', "We couldn't find that memory.")
+    if (!memory || !this.sees(owner, memory)) return error(404, 'not_found', "We couldn't find that memory.")
     if (action === 'photos') return this.answerPhotos(memory, method, photoId, file)
+    if (action === 'documents') return this.answerDocuments(memory, method, path, file)
+    if (action === 'facts') {
+      const problem = this.answerFacts(memory, method, [photoId, last], body)
+      if (problem) return problem
+    }
+    if (action === 'move') {
+      if (body.updatedAt !== memory.updatedAt) return error(409, 'conflict', 'This memory changed on another device.')
+      const shared = this.placeOf(owner, body)
+      if (shared === undefined) return error(404, 'not_found', "We couldn't find that space.")
+      this.edit(id, { shared })
+    }
     if (method === 'DELETE') {
       this.memories.delete(id)
       return { status: 204 }

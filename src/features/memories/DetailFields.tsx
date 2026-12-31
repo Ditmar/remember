@@ -9,6 +9,8 @@ interface DetailFieldsProps {
   draft: Draft
   errors: DraftErrors
   onChange: (changes: Partial<Draft>) => void
+  /** Offers the item too. */
+  withItem?: boolean
   /** Opens the ways to add a photo. Without it, no photo can be added now. */
   onAddPhoto?: (() => void) | undefined
   disabled: boolean
@@ -16,13 +18,13 @@ interface DetailFieldsProps {
 }
 
 /** Details that people write by hand. A chip opens its field; one with something in it stays open. */
-export function DetailFields({ draft, errors, onChange, onAddPhoto, disabled, refs }: DetailFieldsProps) {
+export function DetailFields({ draft, errors, onChange, withItem = false, onAddPhoto, disabled, refs }: DetailFieldsProps) {
   const styles = useStyles()
   const { form: t } = useTexts()
   const fields = t.detail
   const [opened, setOpened] = useState<readonly DetailName[]>(() => detailNames.filter((name) => draft[name] !== ''))
   const isOpen = (name: DetailName) => opened.includes(name) || draft[name] !== ''
-  const closed = offeredDetails.filter((name) => !isOpen(name))
+  const closed = (withItem ? detailNames : offeredDetails).filter((name) => !isOpen(name))
   return (
     <View style={styles.details}>
       <Text variant="label" heading={3}>

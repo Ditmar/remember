@@ -14,6 +14,12 @@ const defaults = {
   photos: false,
   /** The date that the words of a memory mention is sent with it, to find it by its day. Off until the API says it knows it. */
   mentionedDates: false,
+  /** Households: sharing memories with other people, and the things of the house. */
+  households: false,
+  /** PDF and audio can be added to memories. */
+  documents: false,
+  /** The API reads what memories say: loans, purchases and warranties. */
+  factReading: false,
   /** The API warns this phone of what is due in shared spaces. */
   serverNotifications: false,
   /** After saving a memory, what can be done with it is offered. */

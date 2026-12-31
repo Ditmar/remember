@@ -13,12 +13,14 @@ interface DueFieldsProps {
   /** Whether it can be left without a time. */
   dayOnly: boolean
   now: Date
+  /** The phone only reminds of what is in the personal space. */
+  withReminder?: boolean
   error?: string | undefined
   disabled: boolean
 }
 
 /** The date of a to-do, which is optional. The time appears once there is a date. */
-export function DueFields({ due: { dueAt, hasTime }, onChange, dayOnly, now, error, disabled }: DueFieldsProps) {
+export function DueFields({ due: { dueAt, hasTime }, onChange, dayOnly, now, withReminder = true, error, disabled }: DueFieldsProps) {
   const { form: t, dates } = useTexts()
   const [choosing, setChoosing] = useState<'date' | 'time' | null>(null)
   const due = dueAt ? new Date(dueAt) : null
@@ -61,7 +63,7 @@ export function DueFields({ due: { dueAt, hasTime }, onChange, dayOnly, now, err
           disabled={disabled}
         />
       )}
-      {due && due > now && <ReminderHint due={{ dueAt, hasTime }} now={now} />}
+      {withReminder && due && due > now && <ReminderHint due={{ dueAt, hasTime }} now={now} />}
       {error !== undefined && <Notice tone="error" title={t.checkDate} message={error} />}
       {due && (
         <Button

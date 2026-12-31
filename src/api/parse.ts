@@ -1,3 +1,4 @@
+import type { Fact, Warranty } from '@/domain/facts'
 import type { Memory } from '@/domain/memory'
 
 /*
@@ -20,7 +21,27 @@ export const list = <T>(value: unknown, item: (value: unknown) => T): T[] =>
   Array.isArray(value) ? value.map((each) => item(each)) : fail()
 export const nullable = <T>(value: unknown, parse: (value: unknown) => T): T | null =>
   value === null ? null : parse(value)
+const optional = <T>(value: unknown, parse: (value: unknown) => T): T | null => nullable(value ?? null, parse)
+/** One of those that this version knows. Another one is an error. */
+export const oneOf = <T extends string>(...known: T[]) => (value: unknown): T => known.find((one) => one === value) ?? fail()
 const date = (value: unknown) => (Number.isNaN(Date.parse(string(value))) ? fail() : string(value))
+
+function fact(value: unknown): Fact {
+  const { id, kind, value: what, status, source } = record(value)
+  const { type, page, quote } = record(source)
+  return {
+    id: string(id),
+    kind: string(kind),
+    value: string(what),
+    status: oneOf('extracted', 'inferred', 'confirmed')(status),
+    source: { type: oneOf('text', 'photo', 'document', 'audio', 'person')(type), page: nullable(page, number), quote: nullable(quote, string) },
+  }
+}
+
+export function warranty(value: unknown): Warranty {
+  const { until, certain, missing } = record(value)
+  return { until: nullable(until, string), certain: certain === true, missing: missing === 'purchase_date' ? missing : null }
+}
 
 export function memory(value: unknown): Memory {
   const data = record(value)
@@ -56,6 +77,35 @@ export function memory(value: unknown): Memory {
       const { at, hasTime } = record(mentioned)
       return { at: date(at), hasTime: hasTime === true }
     }),
+    shared: optional(data.shared, (value) => {
+      const shared = record(value)
+      return {
+        spaceId: string(shared.spaceId),
+        authorId: string(shared.authorId),
+        visibility: oneOf('space', 'selected', 'private')(shared.visibility),
+        // Only who wrote it knows.
+        with: shared.with === undefined ? [] : list(shared.with, string),
+        until: nullable(shared.until, date),
+      }
+    }),
+    documents: list(data.documents ?? [], (value) => {
+      const document = record(value)
+      return {
+        id: string(document.id),
+        kind: oneOf('document', 'audio')(document.kind),
+        name: nullable(document.name, string),
+        pages: nullable(document.pages, number),
+        seconds: nullable(document.seconds, number),
+        url: string(document.url),
+        reading: optional(document.reading, (reading) => {
+          const { status, reason } = record(reading)
+          return { status: oneOf('waiting', 'done', 'failed')(status), reason: nullable(reason, string) }
+        }),
+      }
+    }),
+    facts: list(data.facts ?? [], fact),
+    warranty: optional(data.warranty, warranty),
+    conflicts: list(data.conflicts ?? [], string),
     createdAt: date(data.createdAt),
     updatedAt: date(data.updatedAt),
   }

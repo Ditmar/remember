@@ -1,5 +1,7 @@
 import { type ChecklistEntry, type ChecklistItem, entriesOf, isSameChecklist } from './checklist'
 import { atTime } from './dates'
+import type { Fact, MemoryDocument, Warranty } from './facts'
+import { type Audience, EVERYONE, type Placement } from './space'
 
 /** A memory as the API returns it. Dates are ISO strings, in UTC. */
 export interface Memory {
@@ -19,10 +21,28 @@ export interface Memory {
   checklist: ChecklistItem[] | null
   /** The day that its words are about, only to find it. Null too for memories from before the app sent it. */
   mentionedDate: NoteDate | null
+  /** Null in the personal space, and from an API from before the others. */
+  shared: Shared | null
+  documents: MemoryDocument[]
+  facts: Fact[]
+  warranty: Warranty | null
+  /** Kinds of facts with several values, when only one can be right. */
+  conflicts: string[]
   createdAt: string
   /** Sent back exactly as received when editing. */
   updatedAt: string
 }
+
+export interface Shared extends Audience {
+  spaceId: string
+  /** Only they can change who sees it. */
+  authorId: string
+}
+
+export const placementOf = ({ shared }: Memory): Placement =>
+  shared
+    ? { space: shared.spaceId, audience: { visibility: shared.visibility, with: shared.with, until: shared.until } }
+    : { space: null, audience: EVERYONE }
 
 /** Without a time, `at` is the last millisecond of the day. It is not something to do, and the phone does not warn about it. */
 export interface NoteDate {
