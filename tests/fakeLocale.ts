@@ -6,6 +6,7 @@ class FakeLocale {
   uses24hourClock = false
   /** 1 is Sunday. */
   firstWeekday = 1
+  timeZone = 'America/La_Paz'
 
   constructor() {
     this.reset()
@@ -13,6 +14,7 @@ class FakeLocale {
 
   /** A phone from the United States. */
   reset(): void {
+    this.timeZone = 'America/La_Paz'
     this.set(['en-US'], { uses24hourClock: false, firstWeekday: 1 })
   }
 
@@ -24,7 +26,7 @@ class FakeLocale {
     getLocales: () =>
       this.languages.map((languageTag) => ({ languageTag, languageCode: languageTag.split('-')[0], regionCode: languageTag.split('-')[1] ?? null }) as Locale),
     getCalendars: () => [
-      { uses24hourClock: this.uses24hourClock, firstWeekday: this.firstWeekday, timeZone: null } as unknown as Calendar,
+      { uses24hourClock: this.uses24hourClock, firstWeekday: this.firstWeekday, timeZone: this.timeZone } as unknown as Calendar,
     ],
   }
 }

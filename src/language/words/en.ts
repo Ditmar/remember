@@ -390,6 +390,8 @@ export const en = {
     onlyPhone: 'Reminders only work on your phone. Open Recuerda there to get them.',
     remindMe: 'Remind me',
     remindMeHint: 'A notification when it is time for something you have to do.',
+    showContent: 'Show what shared reminders say',
+    showContentHint: 'It can also be read on a locked phone, and goes through Apple or Google. Otherwise, they only say that there is something to do.',
     /** What the phone shows when the time comes. */
     alert: { title: 'You wanted to remember', channel: 'Reminders' },
   },

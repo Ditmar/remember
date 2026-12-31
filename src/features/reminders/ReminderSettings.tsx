@@ -1,9 +1,13 @@
+import { useSyncExternalStore } from 'react'
 import { SettingRow, Text } from '@/design-system'
-import { useServices, useTexts } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useSessionState, useTexts } from '@/ui/ServicesProvider'
 import { useRemindersStatus } from './useRemindersStatus'
 
 export function ReminderSettings() {
-  const { reminders } = useServices()
+  const { reminders, serverAlerts } = useServices()
+  const serverNotifications = useFlag('serverNotifications')
+  const session = useSessionState()
+  const showsContent = useSyncExternalStore(serverAlerts.subscribe, serverAlerts.getShowsContent, serverAlerts.getShowsContent)
   const status = useRemindersStatus()
   const { reminders: t } = useTexts()
   if (status === 'unsupported') {
@@ -24,12 +28,23 @@ export function ReminderSettings() {
     )
   }
   return (
-    <SettingRow
-      icon="bell"
-      title={t.remindMe}
-      helper={t.remindMeHint}
-      value={status === 'on'}
-      onValueChange={(on) => void reminders.turn(on)}
-    />
+    <>
+      <SettingRow
+        icon="bell"
+        title={t.remindMe}
+        helper={t.remindMeHint}
+        value={status === 'on'}
+        onValueChange={(on) => void reminders.turn(on)}
+      />
+      {status === 'on' && serverNotifications && session.status === 'signedIn' && (
+        <SettingRow
+          icon="bell"
+          title={t.showContent}
+          helper={t.showContentHint}
+          value={showsContent}
+          onValueChange={(on) => void serverAlerts.show(on, session.user.id)}
+        />
+      )}
+    </>
   )
 }

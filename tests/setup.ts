@@ -15,6 +15,13 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => jest.requireActual('node:cry
 
 jest.mock('expo-notifications', () => jest.requireActual<typeof import('./fakePhone')>('./fakePhone').phone.module)
 
+// Without it, the app has no address where the API can reach it.
+jest.mock('expo-constants', () => {
+  const real = jest.requireActual<typeof import('expo-constants')>('expo-constants')
+  const extra = { eas: { projectId: '00000000-0000-4000-8000-000000000000' } }
+  return { ...real, __esModule: true, default: Object.create(real.default, { expoConfig: { value: { extra } } }) }
+})
+
 // The app looks for the native part by its name, and works without it.
 Object.assign(globalThis.expo.modules, {
   ExpoSpeechRecognition: jest.requireActual<typeof import('./fakeSpeech')>('./fakeSpeech').speech.module,

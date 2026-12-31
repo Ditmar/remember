@@ -1,7 +1,7 @@
 import { alertTime, type Memory } from '@/domain/memory'
 import type { KeptData } from '@/session/session'
 import type { Storage } from '@/storage/storage'
-import { type Alert, type AlertKey, type AlertWords, alertsFor, type Permission, type Phone } from './alerts'
+import { type Alert, type AlertWords, alertsFor, type ArrivedAlert, type Permission, type Phone } from './alerts'
 
 const KEY = 'recuerda.reminders'
 
@@ -172,8 +172,8 @@ export class Reminders implements KeptData {
       const at = task && !task.completedAt ? alertTime(task) : null
       return at && at.getTime() <= soon
     })
-    const matters = ({ id, owner }: AlertKey) =>
-      owner === this.owner && (!due || due.some((memory) => memory.id === id))
+    const matters = ({ id, owner, isSent }: ArrivedAlert) =>
+      owner === this.owner && (isSent || !due || due.some((memory) => memory.id === id))
     for (const alert of await this.phone.arrived()) {
       if (!matters(alert)) await this.phone.dismiss(alert.id)
     }

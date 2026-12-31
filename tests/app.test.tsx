@@ -616,6 +616,91 @@ describe('reminders', () => {
     expect(await button('Your phone is blocking reminders')).toBeOnTheScreen()
     expect(phone.asked).toBe(1)
   })
+
+  describe('of what others share', () => {
+    beforeEach(() => {
+      phone.permission = 'granted'
+      phone.token = 'ExponentPushToken[ana]'
+      api.flags.serverNotifications = true
+    })
+    const known = () => api.devices.get(ANA)
+    const calls = () => api.callsTo('PUT', '/devices/current').length
+
+    it('tells the API how to warn this phone, once, without the words of the memories', async () => {
+      await openSignedIn()
+      await waitFor(() => expect(known()).toEqual({ ...known(), token: phone.token, language: 'en', showsContent: false }))
+      expect(known()?.timeZone).toBe('America/La_Paz')
+      await settings()
+      expect(calls()).toBe(1)
+      locale.timeZone = 'Europe/Madrid'
+      const remind = await screen.findByRole('switch', { name: 'Remind me' })
+      await user.press(remind)
+      await waitFor(() => expect(known()).toBeUndefined())
+      await user.press(remind)
+      await waitFor(() => expect(known()?.timeZone).toBe('Europe/Madrid'))
+    })
+
+    it('says nothing to an API that does not do it, nor from a phone that can not be reached', async () => {
+      api.flags.serverNotifications = false
+      await openSignedIn()
+      await settings()
+      expect(api.callsTo('PUT', '/devices/current')).toHaveLength(0)
+      expect(screen.queryByRole('switch', { name: 'Show what shared reminders say' })).toBeNull()
+      await cleanup()
+      api.flags.serverNotifications = true
+      phone.token = null
+      await openApp()
+      await settings()
+      expect(api.callsTo('PUT', '/devices/current')).toHaveLength(0)
+      expect(api.callsTo('DELETE', '/devices/current')).toHaveLength(0)
+    })
+
+    it('shows the words only if the person wants, and forgets it for the next account', async () => {
+      await openSignedIn()
+      await settings()
+      const show = await screen.findByRole('switch', { name: 'Show what shared reminders say' })
+      expect(show).not.toBeChecked()
+      await user.press(show)
+      await waitFor(() => expect(known()?.showsContent).toBe(true))
+      await press('Sign out')
+      await heading('What matters deserves to be remembered.')
+      expect(known()).toBeUndefined()
+      await signIn('luis@example.com')
+      await waitFor(() => expect(api.devices.get('luis@example.com')?.showsContent).toBe(false))
+    })
+
+    it('is told that they were turned off, even without a connection and after closing the app', async () => {
+      await openSignedIn()
+      await waitFor(() => expect(known()).toBeTruthy())
+      const remind = await settings()
+      api.online = false
+      await user.press(remind)
+      await cleanup()
+      expect(known()).toBeTruthy()
+      api.online = true
+      await openApp()
+      await waitFor(() => expect(known()).toBeUndefined())
+    })
+
+    it('opens the memory of a warning from the API, and leaves the warning there', async () => {
+      const memory = api.add(ANA, { text: 'Buy the bread' })
+      await openSignedIn()
+      phone.receive('from-api', { memoryId: memory.id, owner: `user-${ANA}` })
+      await press('Settings')
+      expect(phone.arrived.has('from-api')).toBe(true)
+      await act(async () => phone.press('from-api'))
+      expect(await heading('Your memory')).toBeOnTheScreen()
+      expect(screen).toHavePathname(`/memory/${memory.id}`)
+    })
+
+    it('takes the warnings from the API away on signing out', async () => {
+      const memory = api.add(ANA, { text: 'Buy the bread' })
+      await openSignedIn()
+      phone.receive('from-api', { memoryId: memory.id, owner: `user-${ANA}` })
+      await signOut()
+      await waitFor(() => expect(phone.arrived.size).toBe(0))
+    })
+  })
 })
 
 describe('photos', () => {
