@@ -44,6 +44,8 @@ export class FakeApi {
   knowsLists = true
   /** False for an API from before the dates that memories mention: it neither sends nor accepts them, nor finds by them. */
   knowsDates = true
+  /** The phones that it can warn, by whose they are. */
+  readonly devices = new Map<string, Call['body']>()
   /** Emails that someone proved to own. */
   readonly verified = new Set<string>()
   /** Runs before each answer. It can wait, fail or answer in place of the API. */
@@ -153,8 +155,14 @@ export class FakeApi {
 
     const owner = this.access.get(token ?? '')
     if (!owner) return error(401, 'unauthenticated', 'Sign in again.')
+    if (route === 'PUT /devices/current' || route === 'DELETE /devices/current') {
+      if (method === 'PUT') this.devices.set(owner, body)
+      else this.devices.delete(owner)
+      return { status: 204 }
+    }
     if (route === 'DELETE /auth/sessions/current') {
       this.access.delete(token ?? '')
+      this.devices.delete(owner)
       return { status: 204 }
     }
     if (route === 'DELETE /me') {

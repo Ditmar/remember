@@ -16,6 +16,17 @@ export type AlertKey = Pick<Alert, 'id' | 'owner'>
 
 export type Permission = 'granted' | 'undecided' | 'blocked' | 'unsupported'
 
+export interface ArrivedAlert extends AlertKey {
+  /** The API sent it, about something shared. Its id is not that of the memory. */
+  isSent?: boolean
+}
+
+/** Where the API can reach this phone. */
+export interface PushAddress {
+  token: string
+  platform: 'ios' | 'android'
+}
+
 /** What the app needs from the notifications of a phone. */
 export interface Phone {
   permission(): Promise<Permission>
@@ -30,8 +41,10 @@ export interface Phone {
   /** Replaces the one that memory had. */
   schedule(alert: Alert, channel: string): Promise<void>
   cancel(id: string): Promise<void>
+  /** Null if it can't be reached: a simulator, or an app built without it. */
+  address(): Promise<PushAddress | null>
   /** Those that arrived and are still on the phone's list. */
-  arrived(): Promise<AlertKey[]>
+  arrived(): Promise<ArrivedAlert[]>
   dismiss(id: string): Promise<void>
   /** Someone pressed one, even if that is what opened the app. */
   onOpened(listener: (alert: AlertKey) => void): () => void

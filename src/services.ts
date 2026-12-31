@@ -9,6 +9,7 @@ import { Language } from './language/language'
 import { photos } from './photos/photos'
 import { phone } from './reminders/phone'
 import { Reminders } from './reminders/reminders'
+import { ServerAlerts } from './reminders/serverAlerts'
 import { Session } from './session/session'
 import { Drafts } from './storage/drafts'
 import { secretStorage } from './storage/secrets'
@@ -33,17 +34,26 @@ export function createServices(baseUrl: string) {
   )
   const reminders = new Reminders(phone, deviceStorage, () => language.texts().reminders.alert)
   language.subscribe(reminders.rewrite)
-  const session = new Session({
+  const serverAlerts: ServerAlerts = new ServerAlerts({
+    send: (request) => session.send(request),
+    storage: deviceStorage,
+    address: phone.address,
+    isWanted: () => flags.isOn('serverNotifications') && reminders.getStatus() === 'on',
+    language: language.appLanguage,
+    timeZone: () => getCalendars()[0]?.timeZone ?? null,
+  })
+  const session: Session = new Session({
     http,
     account: new AccountApi(http),
     secrets: secretStorage,
-    kept: [drafts, reminders],
+    kept: [drafts, reminders, serverAlerts],
   })
   return {
     flags,
     session,
     drafts,
     reminders,
+    serverAlerts,
     language,
     voice: new Voice(recognizer, language),
     photos,

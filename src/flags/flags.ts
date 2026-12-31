@@ -14,6 +14,8 @@ const defaults = {
   photos: false,
   /** The date that the words of a memory mention is sent with it, to find it by its day. Off until the API says it knows it. */
   mentionedDates: false,
+  /** The API warns this phone of what is due in shared spaces. */
+  serverNotifications: false,
   /** After saving a memory, what can be done with it is offered. */
   suggestions: false,
 }

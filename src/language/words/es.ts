@@ -445,6 +445,8 @@ export const es: Words = {
     onlyPhone: 'Los recordatorios solo funcionan en tu teléfono. Abre Recuerda allí para recibirlos.',
     remindMe: 'Recordarme',
     remindMeHint: 'Una notificación cuando llegue la hora de algo que tienes que hacer.',
+    showContent: 'Mostrar el contenido de lo compartido',
+    showContentHint: 'Se leerá también con el teléfono bloqueado, y pasará por Apple o Google. Si no, el aviso solo dice que hay algo pendiente.',
     alert: { title: 'Querías recordar', channel: 'Recordatorios' },
   },
   voice: {

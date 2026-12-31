@@ -1,3 +1,4 @@
+import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications'
 import { Linking, Platform } from 'react-native'
@@ -15,7 +16,7 @@ Notifications.setNotificationHandler({
   }),
 })
 
-/** Everything happens on the phone: no text goes through any server of notifications. */
+/** The reminders of one's own memories happen on the phone: their text goes through no server. The ones the API sends come with `memoryId`. */
 export const phone: Phone = {
   permission: async () => permissionOf(await Notifications.getPermissionsAsync()),
 
@@ -50,9 +51,20 @@ export const phone: Phone = {
 
   cancel: (id) => Notifications.cancelScheduledNotificationAsync(id),
 
+  async address() {
+    const projectId: unknown = Constants.expoConfig?.extra?.eas?.projectId
+    if (typeof projectId !== 'string' || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return null
+    // It fails on simulators and without the keys of Apple or Google. The reminders of the phone work the same.
+    const token = await Notifications.getExpoPushTokenAsync({ projectId }).catch(() => null)
+    return token && { token: token.data, platform: Platform.OS }
+  },
+
   async arrived() {
     const arrived = await Notifications.getPresentedNotificationsAsync()
-    return arrived.map(({ request }) => keyOf(request.identifier, request.content.data))
+    return arrived.map(({ request: { identifier, content } }) => ({
+      ...keyOf(identifier, content.data),
+      ...(content.data?.memoryId ? { id: identifier, isSent: true } : {}),
+    }))
   },
 
   dismiss: (id) => Notifications.dismissNotificationAsync(id),
@@ -78,7 +90,7 @@ function permissionOf({ granted, canAskAgain }: Notifications.NotificationPermis
 }
 
 const keyOf = (id: string, data: Record<string, unknown> | null | undefined): AlertKey => ({
-  id,
+  id: typeof data?.memoryId === 'string' ? data.memoryId : id,
   owner: String(data?.owner ?? ''),
 })
 

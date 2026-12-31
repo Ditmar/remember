@@ -55,7 +55,7 @@
       [
         "expo-notifications",
         {
-          "enableRemoteNotifications": false
+          "enableRemoteNotifications": true
         }
       ],
       [

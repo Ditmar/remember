@@ -32,6 +32,7 @@ class SlowPhone implements Phone {
   ask = async () => this.allowed
   openSettings = async () => {}
   scheduled = async () => [...this.alerts.values()]
+  address = async () => null
   arrived = async () => [...this.shown.values()]
   dismiss = async (id: string) => void this.shown.delete(id)
   onOpened = () => () => {}

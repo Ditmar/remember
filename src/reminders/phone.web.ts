@@ -8,6 +8,7 @@ export const phone: Phone = {
   scheduled: async () => [],
   schedule: async () => {},
   cancel: async () => {},
+  address: async () => null,
   arrived: async () => [],
   dismiss: async () => {},
   onOpened: () => () => {},
