@@ -67,7 +67,7 @@ function onTopOf(latest: Memory, { base, content, sent, isDateChosen }: ListToSa
 
 const listOf = ({ checklist, task }: Memory) => ({
   checklist: entriesOf(checklist ?? []),
-  task: task && { dueAt: task.dueAt, hasTime: task.hasTime },
+  task: task && { dueAt: task.dueAt, hasTime: task.hasTime, repeat: task.repeat },
 })
 
 function hasList(memory: Memory, { checklist, task }: { checklist: ChecklistEntry[]; task: Due | null }): boolean {

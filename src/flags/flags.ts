@@ -26,6 +26,10 @@ const defaults = {
   serverNotifications: false,
   /** After saving a memory, what can be done with it is offered. */
   suggestions: false,
+  /** Before saving a new memory, an AI fills in what was left empty. */
+  assistedSave: false,
+  /** Reminders that repeat on some days of the week. */
+  series: false,
   /** The chat with the assistant. */
   agent: false,
   /** Only to try it: writing as a customer of a company. */

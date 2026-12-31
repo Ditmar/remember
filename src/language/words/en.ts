@@ -1,11 +1,32 @@
 import { englishWords } from '@/design-system'
+import type { Weekday } from '@/domain/repeat'
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`)
+
+const listed = (names: string[], and: string) => [names.slice(0, -1).join(', '), ...names.slice(-1)].filter(Boolean).join(` ${and} `)
+const weekdays: Record<Weekday, string> = {
+  monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday', thursday: 'Thursday', friday: 'Friday', saturday: 'Saturday', sunday: 'Sunday',
+}
 
 /** Everything the app says. Spanish and any other language have the same shape. */
 export const en = {
   system: englishWords,
   days: { today: 'Today', yesterday: 'Yesterday', tomorrow: 'Tomorrow' },
+  repeat: {
+    weekdays,
+    every: 'every day',
+    range: (first: Weekday, last: Weekday) => `${weekdays[first]} to ${weekdays[last]}`,
+    on: (days: Weekday[]) => `on ${listed(days.map((day) => `${weekdays[day]}s`), 'and')}`,
+    text: (days: string, until: string) => `${days}, until ${until}`,
+    repeats: (text: string) => `Repeats ${text}`,
+    label: 'Repeats',
+    turnOn: 'Repeat',
+    turnOnHelper: 'On the days of the week that you choose.',
+    days: 'Days it repeats on',
+    until: (day: string) => `Until ${day}`,
+    changeUntil: 'Last day. Tap to change it.',
+    off: 'Reminders that repeat are not available right now. Turn off “Repeat” to save the rest.',
+  },
   errors: {
     other: 'Something went wrong. Try again.',
     offline: 'Check your connection and try again.',
@@ -152,6 +173,7 @@ export const en = {
     deleting: 'Deleting…',
     confirm: 'Delete',
     completed: 'Done. It is no longer pending.',
+    completedOne: (next: string) => `Done. The next one: ${next}.`,
     pendingAgain: 'It is pending again.',
     undo: 'Undo',
     notChanged: 'We could not change it.',
@@ -196,6 +218,12 @@ export const en = {
     pending: 'Mark as pending',
     pendingHelper: 'Turn it on for something you have to do. You can add a date.',
     details: 'Optional details',
+    assisted: {
+      notice: 'When you save, an AI reads your text and fills in what you leave empty: person, place, item and date. It can be wrong: check what matters.',
+      saved: (added: string) => `Memory saved with: ${added}`,
+      pending: 'to do',
+      review: 'Review',
+    },
     suggestion: {
       label: (when: string) => `Add the date: ${when}`,
       accessibilityLabel: (words: string, when: string) =>

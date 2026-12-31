@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { ReminderCard } from '@/design-system'
 import { dueGroup } from '@/domain/lists'
 import { type Memory, taskStatus } from '@/domain/memory'
+import { daysText } from '@/domain/repeat'
 import { useTexts } from '@/ui/ServicesProvider'
 
 interface TaskCardProps {
@@ -17,7 +18,7 @@ interface TaskCardProps {
 
 export function TaskCard({ memory, now, changingTo, onCompletedChange, showMentioned = false }: TaskCardProps) {
   const router = useRouter()
-  const { memory: t, dates } = useTexts()
+  const { memory: t, repeat, dates } = useTexts()
   const { id, text, task, mentionedDate } = memory
   if (!task) return null
   const completedAt = changingTo === true ? now : task.completedAt && new Date(task.completedAt)
@@ -32,7 +33,7 @@ export function TaskCard({ memory, now, changingTo, onCompletedChange, showMenti
     <ReminderCard
       text={text}
       status={status}
-      when={completedAt ? dates.formatSaved(completedAt, now) : due}
+      when={completedAt ? dates.formatSaved(completedAt, now) : task.repeat ? `${due} · ${daysText(task.repeat.days, repeat)}` : due}
       later={['upcoming', 'undated'].includes(dueGroup(memory, now))}
       onPress={() => router.push({ pathname: '/memory/[id]', params: { id } })}
       {...(onCompletedChange && { onCompletedChange })}

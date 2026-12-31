@@ -1,5 +1,5 @@
 import { atTime, isSameDay } from './dates'
-import { type Memory, taskStatus } from './memory'
+import { datesOf, type Memory, taskStatus } from './memory'
 
 export interface Group {
   key: string
@@ -44,7 +44,7 @@ export function groupByDue(memories: readonly Memory[], now: Date, titles: Recor
 }
 
 export const isDueOn = ({ task }: Memory, day: Date): boolean =>
-  task !== null && task.dueAt !== null && isSameDay(new Date(task.dueAt), day)
+  task !== null && datesOf(task).some((date) => isSameDay(new Date(date), day))
 
 export type DayMark = Exclude<DueGroup, 'undated'>
 
@@ -54,8 +54,11 @@ export function markDays(memories: readonly Memory[], now: Date): Map<number, Da
   for (const memory of memories) {
     const group = dueGroup(memory, now)
     if (group === 'undated' || !memory.task?.dueAt) continue
-    const day = atTime(new Date(memory.task.dueAt), 0, 0).getTime()
-    if (marks.get(day) !== 'overdue') marks.set(day, group)
+    for (const date of datesOf(memory.task)) {
+      const day = atTime(new Date(date), 0, 0).getTime()
+      const mark = date === memory.task.dueAt ? group : isSameDay(new Date(date), now) ? 'today' : 'upcoming'
+      if (marks.get(day) !== 'overdue') marks.set(day, mark)
+    }
   }
   return marks
 }

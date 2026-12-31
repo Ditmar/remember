@@ -1,6 +1,6 @@
-import { alertTime, type Memory } from '@/domain/memory'
+import { alertTime, datesOf, type Memory } from '@/domain/memory'
 
-/** A notification for one memory. It has the id of the memory, so there is never more than one for each. */
+/** A notification for one memory. It has the id of the memory, so there is never more than one for each. Of a series, one for each time. */
 export interface Alert {
   id: string
   /** The account it belongs to. */
@@ -65,11 +65,28 @@ export interface AlertWords {
 export function alertsFor(owner: string, memories: readonly Memory[], now: Date, title: string): Alert[] {
   return memories
     .flatMap(({ id, text, task }) => {
-      const at = task && !task.completedAt ? alertTime(task) : null
-      return at && at > now ? [{ id, owner, title, text: shorten(text), at: at.getTime() }] : []
+      if (!task || task.completedAt) return []
+      return datesOf(task).flatMap((dueAt) => {
+        const at = alertTime({ ...task, dueAt })
+        return at && at > now ? [{ id: task.repeat ? `${id}${MARK}${at.getTime()}` : id, owner, title, text: shorten(text), at: at.getTime() }] : []
+      })
     })
     .sort((a, b) => a.at - b.at)
     .slice(0, MAX_ALERTS)
+}
+
+/** The ids of the memories don't have it. */
+const MARK = '@'
+
+export const memoryIdOf = (alertId: string): string => alertId.split(MARK)[0]!
+
+/** Whether one that arrived is of something that is still to be done. `soon`: a little after now, because phones are not exact. */
+export function isStillDue({ id, task }: Memory, alertId: string, soon: Date): boolean {
+  const at = task && !task.completedAt ? alertTime(task) : null
+  if (!at || at > soon || memoryIdOf(alertId) !== id) return false
+  const time = alertId.split(MARK)[1]
+  // Of a series, those before the next one were done or left behind.
+  return task!.repeat ? Number(time) >= at.getTime() : time === undefined
 }
 
 function shorten(text: string): string {

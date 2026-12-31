@@ -1,6 +1,7 @@
 import { type ChecklistEntry, type ChecklistItem, entriesOf, isSameChecklist } from './checklist'
 import { atTime } from './dates'
 import type { Fact, MemoryDocument, Warranty } from './facts'
+import { isSameRepeat, type Repeat, ruleOf } from './repeat'
 import { type Audience, EVERYONE, type Placement } from './space'
 
 /** A memory as the API returns it. Dates are ISO strings, in UTC. */
@@ -66,9 +67,12 @@ export interface Due {
   dueAt: string | null
   /** False when only the day matters, and always without a date. */
   hasTime: boolean
+  /** It is done again on some days, and `dueAt` is the next one. Null only in a change: from then on it is once. */
+  repeat?: Repeat | null | undefined
 }
 
 export interface Task extends Due {
+  /** Of a series, when its last one was done. */
   completedAt: string | null
 }
 
@@ -106,6 +110,9 @@ export function alertTime({ dueAt, hasTime }: Due): Date | null {
   return hasTime ? due : atTime(due, MORNING, 0)
 }
 
+/** The next one and, of a series, those after it that are known. */
+export const datesOf = ({ dueAt, repeat }: Due): string[] => [...new Set([...(dueAt ? [dueAt] : []), ...(repeat?.upcoming ?? [])])]
+
 /** The date a memory is about: the one of its to-do or, without it, the one that its words mention. */
 export function dateOf({ task, mentionedDate }: Memory): NoteDate | null {
   return task?.dueAt ? { at: task.dueAt, hasTime: task.hasTime } : mentionedDate
@@ -113,8 +120,8 @@ export function dateOf({ task, mentionedDate }: Memory): NoteDate | null {
 
 /** The phone still has something to warn about. */
 export function isToCome({ task }: Memory, now: Date): boolean {
-  const at = task && !task.completedAt ? alertTime(task) : null
-  return at !== null && at > now
+  if (!task || task.completedAt) return false
+  return datesOf(task).some((dueAt) => alertTime({ ...task, dueAt })! > now)
 }
 
 /** The part of a memory that people write. */
@@ -124,7 +131,7 @@ export function contentOf({ text, person, place, item, task, checklist }: Memory
     person,
     place,
     item,
-    task: task && { dueAt: task.dueAt, hasTime: task.hasTime },
+    task: task && { dueAt: task.dueAt, hasTime: task.hasTime, ...(task.repeat && { repeat: ruleOf(task.repeat) }) },
     checklist: entriesOf(checklist ?? []),
   }
 }
@@ -137,7 +144,11 @@ export function changesBetween(before: MemoryContent, after: MemoryContent): Mem
     if (after[name] !== before[name]) changes[name] = after[name]
   }
   const sameTask = before.task && after.task ? isSameDue(before.task, after.task) : before.task === after.task
-  if (!sameTask) changes.task = after.task
+  if (!sameTask) {
+    // Left out, the API would keep it.
+    const stops = after.task && before.task?.repeat && !after.task.repeat
+    changes.task = stops ? { ...after.task!, repeat: null } : after.task
+  }
   if (!isSameChecklist(before.checklist, after.checklist)) changes.checklist = after.checklist
   return changes
 }
@@ -146,5 +157,5 @@ export const hasChanges = (changes: MemoryChanges) => Object.keys(changes).lengt
 
 function isSameDue(a: Due, b: Due): boolean {
   if (a.dueAt === null || b.dueAt === null) return a.dueAt === b.dueAt
-  return Date.parse(a.dueAt) === Date.parse(b.dueAt) && a.hasTime === b.hasTime
+  return Date.parse(a.dueAt) === Date.parse(b.dueAt) && a.hasTime === b.hasTime && isSameRepeat(a.repeat, b.repeat)
 }

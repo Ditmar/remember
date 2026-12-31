@@ -1,9 +1,9 @@
 import {
-  alertTime,
   changesBetween,
   contentOf,
   dateOf,
   hasChanges,
+  isToCome,
   type Memory,
   type MemoryChanges,
   type MemoryContent,
@@ -11,11 +11,12 @@ import {
   placementOf,
 } from '@/domain/memory'
 import { findNoteDate, noteDateAfterEdit } from '@/domain/mentionedDate'
+import type { Context } from '@/domain/context'
 import type { SayableKind } from '@/domain/facts'
 import { EVERYONE, isSamePlacement, type Placement } from '@/domain/space'
 import type { Suggestion } from '@/domain/suggestions'
 import type { RequestOptions } from './http'
-import { list, memory, nullable, number, record, string } from './parse'
+import { list, memory, nullable, number, record, repeat, string, withRepeat } from './parse'
 import { suggestionsIn } from './suggestions'
 
 export interface Page {
@@ -57,6 +58,7 @@ export class MemoriesApi {
     private readonly suggesting: () => { region: string | null } | null = () => null,
     /** Whether the API knows the date that the words of a memory mention. An older one refuses the whole memory. */
     private readonly dating: () => boolean = () => false,
+    private readonly timeZone: () => string = () => 'UTC',
   ) {}
 
   /** `space`: null for the personal one, here and in the rest. */
@@ -88,7 +90,7 @@ export class MemoriesApi {
       // The ones without a date come last.
       if (found.length < page.items.length) break
       cursor = page.next
-    } while (cursor && dated.filter(({ task }) => task && (alertTime(task) ?? now) > now).length < enough)
+    } while (cursor && dated.filter((memory) => isToCome(memory, now)).length < enough)
     return dated
   }
 
@@ -114,6 +116,8 @@ export class MemoriesApi {
       })
       // An API from before these filters ignores them and sends everything.
       const isThere = (each: Memory) => {
+        // Its date is the next one, and that day has another. An API that knows them does not ignore the filters.
+        if (each.task?.repeat) return true
         const date = isDating || each.task?.dueAt ? dateOf(each) : null
         return date !== null && new Date(date.at) >= from && new Date(date.at) < to
       }
@@ -133,17 +137,30 @@ export class MemoriesApi {
     return this.send({ method: 'GET', path: pathOf(id), signal, parse: memory })
   }
 
+  /** What an AI reads in some words before they are saved. Null if it could not. `writtenAt`: as in `create`. */
+  contextOf(text: string, writtenAt: Date): Promise<Context | null> {
+    return this.send({
+      method: 'POST',
+      path: '/memories/context',
+      body: { text, timeZone: this.timeZone(), writtenAt: writtenAt.toISOString() },
+      // Someone is waiting to save, and it can be saved without it.
+      timeout: 10_000,
+      parse: (body) => nullable(record(body).context, context),
+    })
+  }
+
   /**
    * It can be tried again with the same id. If an earlier try did arrive, the
    * API gives back what it saved then, so later corrections are sent as an edit.
    * What was suggested for other words is forgotten. `writtenAt` says which day
-   * "tomorrow" is, if it waited on the device before being sent.
+   * "tomorrow" is, if it waited on the device before being sent. `about`: the day
+   * that the API read in the words, for when the phone finds none.
    */
-  async create(id: string, content: MemoryContent, writtenAt = new Date(), to: Placement = PERSONAL, customerId?: string): Promise<CreatedMemory> {
+  async create(id: string, content: MemoryContent, writtenAt = new Date(), to: Placement = PERSONAL, customerId?: string, about: NoteDate | null = null): Promise<CreatedMemory> {
     const region = this.suggesting()?.region
     const { checklist, ...others } = content
     const written = sent({ ...others, ...(checklist.length > 0 && { checklist }) })
-    const mentionedDate = this.mentioned((language) => findNoteDate(content.text, language, writtenAt))
+    const mentionedDate = this.mentioned((language) => findNoteDate(content.text, language, writtenAt) ?? about)
     const body = { id, ...placed(to), ...(customerId && { customerId }), ...written, language: this.language(), ...(mentionedDate && { mentionedDate }), ...(region && { region }) }
     const created = await this.send({
       method: 'POST',
@@ -189,8 +206,9 @@ export class MemoriesApi {
     return this.send({ method: 'POST', path: `${pathOf(id)}/move`, body: { ...placed(to), updatedAt: seen }, parse: memory })
   }
 
-  setCompleted(id: string, completed: boolean): Promise<Memory> {
-    return this.send({ method: 'POST', path: `${pathOf(id)}/${completed ? 'complete' : 'reopen'}`, parse: memory })
+  /** Of a series, only the next one. `seen`: the date of the one that the person saw, so that trying again never does two. */
+  setCompleted(id: string, completed: boolean, seen: string | null = null): Promise<Memory> {
+    return this.send({ method: 'POST', path: `${pathOf(id)}/${completed ? 'complete' : 'reopen'}`, ...(completed && seen && { body: { dueAt: seen } }), parse: memory })
   }
 
   /** Checks off one item of the list. The to-do stays as it was. */
@@ -295,8 +313,26 @@ export class MemoriesApi {
  */
 function sent({ task, ...others }: MemoryChanges): object {
   if (!task) return { ...others, ...(task === null && { task }) }
-  const { dueAt, hasTime } = task
-  return { ...others, task: { dueAt, ...(dueAt !== null && !hasTime && { hasTime }) } }
+  const { dueAt, hasTime, repeat } = task
+  // Nor does it know those that repeat.
+  return { ...others, task: { dueAt, ...(dueAt !== null && !hasTime && { hasTime }), ...(repeat !== undefined && { repeat }) } }
+}
+
+function context(value: unknown): Context {
+  const { person, place, item, task, mentionedDate } = record(value)
+  return {
+    person: nullable(person, string),
+    place: nullable(place, string),
+    item: nullable(item, string),
+    task: nullable(task, (value) => {
+      const { dueAt, hasTime, repeat: series } = record(value)
+      return { dueAt: nullable(dueAt, string), hasTime: hasTime === true, ...withRepeat(series, repeat) }
+    }),
+    mentionedDate: nullable(mentionedDate, (value) => {
+      const { at, hasTime } = record(value)
+      return { at: string(at), hasTime: hasTime === true }
+    }),
+  }
 }
 
 const PERSONAL: Placement = { space: null, audience: EVERYONE }

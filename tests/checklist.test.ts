@@ -152,8 +152,8 @@ describe('a draft', () => {
 
   it('offers lists only while they are on, and never with an API that does not know them', () => {
     const none = { ...saved, checklist: [], task: null }
-    const all = { checklist: true, dayOnly: true }
-    const nothing = { checklist: false, dayOnly: false }
+    const all = { checklist: true, dayOnly: true, repeat: false }
+    const nothing = { checklist: false, dayOnly: false, repeat: false }
     expect(abilitiesOf(emptyDraft('1'), false)).toEqual(nothing)
     expect(abilitiesOf(emptyDraft('1'), true)).toEqual(all)
     expect(abilitiesOf(draftOf(none), false)).toEqual(nothing)
@@ -183,7 +183,7 @@ describe('a draft kept by an older app', () => {
     const restored = drafts.get(saved.id)!
     // Only what was written is sent: the list and the date of the memory stay as they are.
     expect(changesBetween(contentOf(restored.original!), contentOfDraft(restored))).toEqual({ text: 'Other' })
-    expect(abilitiesOf(restored, true)).toEqual({ checklist: false, dayOnly: false })
+    expect(abilitiesOf(restored, true)).toEqual({ checklist: false, dayOnly: false, repeat: false })
     // Nor is anything lost if it changed meanwhile.
     expect(contentOfDraft(onTopOf(saved, restored))).toEqual({ ...contentOf(saved), text: 'Other' })
   })

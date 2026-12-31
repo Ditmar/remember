@@ -13,20 +13,24 @@ import { rememberChange } from './queries'
 export function useCompletion({ announce = true } = {}) {
   const { memories } = useServices()
   const { show } = useSnackbar()
-  const { memory: t, errors } = useTexts()
+  const { memory: t, errors, dates } = useTexts()
   const client = useQueryClient()
   const [changing, setChanging] = useState<Readonly<Record<string, boolean>>>({})
 
-  async function setCompleted({ id }: Pick<Memory, 'id'>, completed: boolean): Promise<void> {
+  async function setCompleted(memory: Pick<Memory, 'id' | 'task'>, completed: boolean): Promise<void> {
+    const { id, task } = memory
     if (id in changing) return
     setChanging((current) => ({ ...current, [id]: completed }))
     try {
-      await rememberChange(client, await memories.setCompleted(id, completed))
-      if (!announce) return
+      const saved = await memories.setCompleted(id, completed, task?.repeat ? task.dueAt : null)
+      await rememberChange(client, saved)
+      // Of a series, it is still pending: without a message, nobody would know that it was done.
+      const next = completed && !saved.task?.completedAt ? saved.task : null
+      if (!announce && !next) return
       show({
         tone: 'success',
-        message: completed ? t.completed : t.pendingAgain,
-        ...(completed && { action: { label: t.undo, onPress: () => void setCompleted({ id }, false) } }),
+        message: next?.dueAt ? t.completedOne(dates.formatDue(new Date(next.dueAt), new Date(), next.hasTime)) : completed ? t.completed : t.pendingAgain,
+        ...(completed && { action: { label: t.undo, onPress: () => void setCompleted({ id, task: null }, false) } }),
       })
     } catch (error) {
       // If the session ended, the app is already asking to sign in.

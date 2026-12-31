@@ -3,9 +3,11 @@ import * as Crypto from 'expo-crypto'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Keyboard, Platform, type TextInputInstance, type ViewInstance } from 'react-native'
 import { AppHeader, Button, DatePicker, Notice, SettingRow, Text, TextArea } from '@/design-system'
+import { type Added, lacksContext, untouched, withContext, withoutAdded } from '@/domain/context'
 import { abilitiesOf, ASK, checkDraft, type Draft, type DraftErrors, draftOf, isMoved, moveDue } from '@/domain/draft'
 import { ApiError, explain, hasCode } from '@/domain/errors'
-import { isToCome, MAX_PHOTOS, type Memory } from '@/domain/memory'
+import { type Due, isToCome, MAX_PHOTOS, type Memory } from '@/domain/memory'
+import { startingOn } from '@/domain/repeat'
 import type { Texts } from '@/language/texts'
 import { AppScreen } from '@/ui/AppScreen'
 import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
@@ -36,14 +38,15 @@ interface MemoryFormProps {
   /** Opens this at the start. */
   add?: 'photo' | 'date' | undefined
   onBack: () => void
-  onSaved: (result: SavedDraft) => void
+  /** `added`: what the API filled in. */
+  onSaved: (result: SavedDraft & { added: Added }) => void
 }
 
 type Problem = { kind: 'failed'; message: string } | { kind: 'conflict'; latest: Memory } | { kind: 'deleted' }
 
 export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, add, onBack, onSaved }: MemoryFormProps) {
   const { memories, reminders, photos, language } = useServices()
-  const { form: t, errors: errorWords, dates } = useTexts()
+  const { form: t, repeat, errors: errorWords, dates } = useTexts()
   const client = useQueryClient()
   const now = useNow()
   const { draft, update, replace } = form
@@ -55,10 +58,13 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
   const [addingPhoto, setAddingPhoto] = useState(add === 'photo')
   const [choosingDay, setChoosingDay] = useState(add === 'date')
   const canAddPhoto = useFlag('photos') && !addingPhoto && draft.photos.length < MAX_PHOTOS
-  const can = abilitiesOf(draft, useFlag('suggestions'))
+  const can = abilitiesOf(draft, useFlag('suggestions'), useFlag('series'))
   // The things of the house are known by it.
   const flags = { households: useFlag('households'), documents: useFlag('documents') }
   const withItem = flags.households || flags.documents
+  const assists = useFlag('assistedSave') && !draft.original
+  /** The last words that were read. Trying to save again must not bring back what the person has removed since. */
+  const alreadyRead = useRef<{ text: string; added: Added } | null>(null)
   const onScreen = useOnScreen()
   const text = useRef<TextInputInstance>(null)
   const person = useRef<TextInputInstance>(null)
@@ -85,6 +91,12 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
     setErrors((current) => Object.fromEntries(Object.entries(current).filter(isWrong)))
   }
 
+  /** Another date for what was chosen. If it repeats, it goes on doing it from there. */
+  function changeDate({ dueAt, hasTime }: Due) {
+    const { repeat } = draft
+    change({ pending: true, ...(repeat && dueAt ? startingOn({ dueAt, hasTime }, repeat, now) : { dueAt, hasTime }) })
+  }
+
   const voice = useVoice({ written: draft.text, onChange: (value) => change({ text: value }) })
 
   function reject(found: DraftErrors) {
@@ -92,20 +104,40 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
     setRejected(found)
   }
 
-  async function save(current: Draft) {
+  /** With what its words say, if the API can read them. Never a reason not to save it. */
+  async function complete(written: Draft): Promise<{ draft: Draft; added: Added }> {
+    if (!assists || written.original) return { draft: written, added: {} }
+    const last = alreadyRead.current
+    if (last?.text === written.text) return { draft: written, added: untouched(written, last.added) }
+    const current = last ? withoutAdded(written, last.added) : written
+    if (!lacksContext(current)) return { draft: current, added: {} }
+    const writtenAt = current.writtenAt ? new Date(current.writtenAt) : new Date()
+    const found = await memories.contextOf(current.text.trim(), writtenAt).catch(() => null)
+    if (!found) return { draft: current, added: {} }
+    const completed = withContext(current, found, new Date())
+    alreadyRead.current = { text: current.text, added: completed.added }
+    // If it can't be saved now, it is there to be seen and changed.
+    replace(completed.draft)
+    return completed
+  }
+
+  async function save(written: Draft) {
     if (saving) return
     voice.cancel()
     setProblem(null)
-    const found = checkDraft(current, new Date(), t.check)
+    const found = checkDraft(written, new Date(), t.check)
     if (Object.keys(found).length > 0) return reject(found)
     reject({})
     setSaving(true)
+    let current = written
     try {
+      const completed = await complete(written)
+      current = completed.draft
       const result = await saveDraft(memories, current, photos.read)
       if ('conflict' in result) return setProblem({ kind: 'conflict', latest: result.conflict })
       form.forget()
       await rememberChange(client, result.saved)
-      if (onScreen.current) onSaved(result)
+      if (onScreen.current) onSaved({ ...result, added: completed.added })
       // The best moment to ask: it is clear what it is for.
       if (isToCome(result.saved, new Date())) void reminders.ask()
     } catch (error) {
@@ -120,7 +152,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         reject({ space: t.where.gone })
         return void refreshSpaces(client)
       }
-      const photoProblem = fileMessage(error, t)
+      const photoProblem = fileMessage(error, t, repeat.off)
       if (photoProblem) return setProblem({ kind: 'failed', message: photoProblem })
       const fields = errorsOf(error, errorWords.rejected)
       if (fields) reject(fields)
@@ -213,7 +245,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         writtenAt={writtenAt(draft, now)}
         now={now}
         dayOnly={can.dayOnly}
-        onChoose={(due) => change({ pending: true, ...due })}
+        onChoose={changeDate}
         disabled={saving}
       />
       <PhotoFields
@@ -233,6 +265,11 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         disabled={saving}
         refs={{ person, place, item }}
       />
+      {assists && (
+        <Text variant="small" color="muted">
+          {t.assisted.notice}
+        </Text>
+      )}
       {can.checklist && (
         <ChecklistFields
           entries={draft.checklist}
@@ -249,7 +286,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         onValueChange={(pending) => {
           // Makes room for the date, which appears below.
           Keyboard.dismiss()
-          change(pending ? { pending } : { pending, dueAt: null, hasTime: true })
+          change(pending ? { pending } : { pending, dueAt: null, hasTime: true, repeat: undefined })
         }}
         disabled={saving}
       />
@@ -258,6 +295,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
           due={draft}
           onChange={change}
           dayOnly={can.dayOnly}
+          canRepeat={can.repeat}
           withReminder={draft.space === null}
           now={now}
           error={errors.dueAt}
@@ -270,7 +308,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         min={now}
         onConfirm={(day) => {
           setChoosingDay(false)
-          change({ pending: true, ...moveDue(draft, day, now) })
+          changeDate(moveDue(draft, day, now))
         }}
         onCancel={() => setChoosingDay(false)}
       />
@@ -288,7 +326,7 @@ export function FormTitle({ children }: { children: string }) {
 
 /** Puts each error of the API next to its field. */
 function errorsOf({ fields }: ApiError, say: (message: string) => string): DraftErrors | null {
-  const { text, person, place, item, 'task.dueAt': dueAt } = fields
+  const { text, person, place, item, 'task.repeat': repeat, 'task.dueAt': dueAt = repeat } = fields
   // The API counts the items that were sent, and the draft may have some without words.
   const checklist = Object.entries(fields).find(([name]) => /^checklist(\.|$)/.test(name))?.[1]
   const known = Object.entries({ text, person, place, item, dueAt, checklist }).flatMap(([name, message]) =>
@@ -298,11 +336,11 @@ function errorsOf({ fields }: ApiError, say: (message: string) => string): Draft
 }
 
 /** The API explains these in English, and only the app knows what to do. */
-function fileMessage(error: ApiError, { photos, documents }: Texts['form']): string | null {
+function fileMessage(error: ApiError, { photos, documents }: Texts['form'], noRepeat: string): string | null {
   const { message } = error
   if (hasCode(error, 'too_many_photos')) return photos.tooMany
   if (hasCode(error, 'too_many_documents')) return documents.tooMany
-  if (hasCode(error, 'feature_off')) return /document/i.test(message) ? documents.off : photos.off
+  if (hasCode(error, 'feature_off')) return /repeat/i.test(message) ? noRepeat : /document/i.test(message) ? documents.off : photos.off
   if (hasCode(error, 'invalid_document')) return documents.failed.message
   if (hasCode(error, 'too_large', 'invalid_photo')) return photos.failed.message
   return null
