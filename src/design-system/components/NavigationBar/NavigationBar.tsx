@@ -6,7 +6,7 @@ import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { Text } from '../Text/Text'
 
-export type Destination = 'home' | 'memories' | 'search'
+export type Destination = 'home' | 'memories' | 'search' | 'settings'
 
 export interface NavigationBarProps {
   current: Destination
@@ -14,16 +14,16 @@ export interface NavigationBarProps {
   onSave: () => void
 }
 
-const icons: Record<Destination, IconName> = { home: 'home', memories: 'note', search: 'search' }
+const icons: Record<Destination, IconName> = { home: 'homeFilled', memories: 'grid', search: 'bars', settings: 'gear' }
 // A bar cannot grow with very large text without covering the screen.
 const maxFontSizeMultiplier = 1.4
 
+/** Two places on each side, and saving in the middle. */
 export function NavigationBar({ current, onSelect, onSave }: NavigationBarProps) {
   const styles = useStyles()
   const words = useWords().navigation
 
   const tab = (destination: Destination) => {
-    const icon = icons[destination]
     const label = words[destination]
     const selected = destination === current
     return (
@@ -34,10 +34,12 @@ export function NavigationBar({ current, onSelect, onSave }: NavigationBarProps)
         onPress={() => onSelect(destination)}
         style={styles.item}
       >
-        <Icon name={icon} color={selected ? 'primary' : 'muted'} />
+        <View style={[styles.icon, selected && styles.selected]}>
+          <Icon name={icons[destination]} size={22} color={selected ? 'primaryOnTint' : 'muted'} />
+        </View>
         <Text
-          variant={selected ? 'auxiliaryStrong' : 'auxiliary'}
-          color={selected ? 'primary' : 'muted'}
+          variant={selected ? 'auxiliaryStrong' : 'auxiliaryMedium'}
+          color={selected ? 'primaryOnTint' : 'muted'}
           numberOfLines={1}
           adjustsFontSizeToFit
           maxFontSizeMultiplier={maxFontSizeMultiplier}
@@ -56,7 +58,7 @@ export function NavigationBar({ current, onSelect, onSave }: NavigationBarProps)
         role="button"
         aria-label={words.saveMemory}
         onPress={onSave}
-        style={styles.save}
+        style={[styles.item, styles.save]}
         pressedStyle={styles.pressed}
       >
         <View style={styles.saveButton}>
@@ -64,7 +66,7 @@ export function NavigationBar({ current, onSelect, onSave }: NavigationBarProps)
         </View>
         <Text
           variant="auxiliaryStrong"
-          color="primary"
+          color="primaryOnTint"
           numberOfLines={1}
           adjustsFontSizeToFit
           maxFontSizeMultiplier={maxFontSizeMultiplier}
@@ -73,40 +75,31 @@ export function NavigationBar({ current, onSelect, onSave }: NavigationBarProps)
         </Text>
       </Touchable>
       {tab('search')}
+      {tab('settings')}
     </View>
   )
 }
 
-const useStyles = makeStyles(({ colors, spacing, radii, sizes, elevation }) => ({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    paddingVertical: spacing[12],
-    paddingHorizontal: spacing[8],
-    backgroundColor: colors.surface,
-    borderRadius: radii.navigation,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...elevation.subtle,
-  },
+const useStyles = makeStyles(({ colors, spacing, radii, sizes }) => ({
+  bar: { flexDirection: 'row', paddingTop: spacing[8], paddingHorizontal: 3, backgroundColor: colors.surface },
   item: {
     flex: 1,
     minHeight: sizes.touch,
     alignItems: 'center',
-    justifyContent: 'center',
     gap: spacing[4],
     borderRadius: radii.control,
   },
-  // Rises above the bar, as in the design, so it takes no height from it.
-  save: { flex: 1, marginTop: -spacing[32], alignItems: 'center', borderRadius: radii.navigation },
+  icon: { width: 45, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: radii.control },
+  selected: { backgroundColor: colors.tint },
+  // A little higher than the others, as in the design.
+  save: { marginTop: -spacing[4], gap: 2 },
   saveButton: {
-    width: sizes.saveButton,
-    height: sizes.saveButton,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.full,
+    borderRadius: radii.note,
     backgroundColor: colors.primary,
-    ...elevation.floating,
   },
   pressed: { opacity: 0.8 },
 }))

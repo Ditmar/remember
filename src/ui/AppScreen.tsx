@@ -6,7 +6,7 @@ import { MainNavigation } from './MainNavigation'
 import { useSnackbar } from './SnackbarProvider'
 
 interface AppScreenProps extends Omit<ScreenProps, 'navigation'> {
-  /** Only on the three main screens. */
+  /** Only on the four main screens. */
   tab?: Destination
   children: ReactNode
 }

@@ -57,7 +57,7 @@ const replace = async (label: string, text: string) => {
   await user.clear(await field(label))
   await write(label, text)
 }
-const atHome = () => button(/What do you want to remember/)
+const atHome = () => button(/Add a memory/)
 const card = () => screen.queryByRole('heading', { name: 'Make a list too?' })
 const edits = () => api.callsTo('PATCH', /^\/memories\//).map(({ body }) => body)
 const only = (): Memory => {

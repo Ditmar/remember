@@ -49,6 +49,25 @@ describe('companies', () => {
     expect(api.callsTo('GET', /company|follow-ups/)).toHaveLength(0)
   })
 
+  it('open from the start when there is only one, and close the same way', async () => {
+    shop = api.spaces.add('Kantuta', { [ANA]: 'owner' }, 'organization')
+    await open()
+    await screen.findByRole('radio', { name: 'Kantuta' })
+    await press(en.home.company)
+    await button(t.links.customers)
+    expect(screen.getByRole('radio', { name: 'Kantuta' })).toBeChecked()
+    expect(screen.getByRole('button', { name: en.home.company })).toBeSelected()
+    await press(en.home.company)
+    expect(await screen.findByRole('radio', { name: en.spaces.personal })).toBeChecked()
+    expect(screen.queryByRole('button', { name: t.links.customers })).toBeNull()
+  })
+
+  it('are started from there when there is none', async () => {
+    await open()
+    await press(en.home.company)
+    expect(await button(en.spaces.company.create)).toBeOnTheScreen()
+  })
+
   it('are created like a household, choosing which one', async () => {
     api.flags.households = true
     await open()

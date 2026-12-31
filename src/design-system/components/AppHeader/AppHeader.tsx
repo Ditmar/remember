@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { useWords } from '../../locale/LocaleProvider'
+import { BrandMark } from '../../icons/BrandMark'
 import { makeStyles } from '../../theme/ThemeProvider'
 import { IconButton } from '../IconButton/IconButton'
 import { Text } from '../Text/Text'
@@ -19,10 +20,16 @@ export function AppHeader(props: AppHeaderProps) {
       {props.variant === 'back' && <IconButton icon="back" label={words.back} onPress={props.onBack} />}
       {props.variant === 'home' ? (
         <>
-          <Text variant="bodyStrong" color="primary" heading={1} style={styles.title}>
-            RECUERDA
-          </Text>
-          <IconButton icon="settings" variant="surface" label={words.settings} onPress={props.onOpenSettings} />
+          <BrandMark />
+          <View style={styles.title}>
+            <Text variant="screenTitle" heading={1} style={styles.name}>
+              RECUERDA
+            </Text>
+            <Text variant="auxiliary" color="muted">
+              {words.tagline}
+            </Text>
+          </View>
+          <IconButton icon="personFilled" variant="tinted" label={words.settings} onPress={props.onOpenSettings} style={styles.round} />
         </>
       ) : (
         <Text variant="screenTitle" heading={1} style={styles.title}>
@@ -34,7 +41,9 @@ export function AppHeader(props: AppHeaderProps) {
   )
 }
 
-const useStyles = makeStyles(({ spacing, sizes }) => ({
+const useStyles = makeStyles(({ spacing, sizes, radii }) => ({
   row: { minHeight: sizes.button, flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
   title: { flex: 1 },
+  name: { letterSpacing: 1.4 },
+  round: { borderRadius: radii.full },
 }))

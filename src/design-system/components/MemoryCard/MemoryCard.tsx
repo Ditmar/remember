@@ -14,9 +14,11 @@ export interface MemoryCardProps {
   savedAt: string
   photo?: ImageSourcePropType
   onPress: () => void
+  /** Takes less room: at the start, where there is more to see. */
+  compact?: boolean
 }
 
-export function MemoryCard({ text, savedAt, photo, onPress }: MemoryCardProps) {
+export function MemoryCard({ text, savedAt, photo, onPress, compact = false }: MemoryCardProps) {
   const card = useCardStyles()
   const styles = useStyles()
   const words = useWords().memory
@@ -26,18 +28,18 @@ export function MemoryCard({ text, savedAt, photo, onPress }: MemoryCardProps) {
       role="button"
       aria-label={`${text}. ${savedAt}${photo ? `. ${words.withPhoto}` : ''}`}
       onPress={onPress}
-      style={[card.card, styles.row, photo !== undefined && styles.withPhoto]}
+      style={[card.card, styles.row, photo !== undefined && styles.withPhoto, compact && styles.compact, compact && photo !== undefined && styles.compactWithPhoto]}
     >
-      {photo && <Image source={photo} style={styles.photo} accessible={false} alt="" />}
+      {photo && <Image source={photo} style={[styles.photo, compact && styles.compactPhoto]} accessible={false} alt="" />}
       <View style={styles.text}>
-        <Text variant="bodyMedium" numberOfLines={lines}>
+        <Text variant={compact ? 'labelStrong' : 'bodyMedium'} numberOfLines={lines}>
           {text}
         </Text>
         <Text variant="auxiliary" color="muted">
           {savedAt}
         </Text>
       </View>
-      <Icon name="chevron" color="muted" />
+      <Icon name="chevron" color={compact ? 'primaryOnTint' : 'muted'} />
     </Touchable>
   )
 }
@@ -53,5 +55,8 @@ const useStyles = makeStyles(({ colors, spacing, radii }) => ({
   },
   withPhoto: { paddingLeft: spacing[12] },
   photo: { width: 56, height: 56, borderRadius: radii.row, backgroundColor: colors.tint },
+  compact: { paddingVertical: spacing[8], borderRadius: radii.note, boxShadow: 'none' },
+  compactWithPhoto: { paddingLeft: spacing[8] },
+  compactPhoto: { width: 45, height: 45 },
   text: { flex: 1, gap: spacing[4] },
 }))

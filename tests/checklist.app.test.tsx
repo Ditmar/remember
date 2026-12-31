@@ -45,7 +45,7 @@ async function open(words = en) {
   await write(words.signIn.email, ANA)
   await press(words.signIn.send)
   await write(words.system.code.label, '482163')
-  await button(new RegExp(words.home.write.replace('?', '\\?')))
+  await button(new RegExp(words.home.saveHint))
 }
 
 async function openNew(text: string, words = en) {

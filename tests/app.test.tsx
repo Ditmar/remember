@@ -44,7 +44,7 @@ async function signIn(email = ANA) {
   await write('Access code', '482163')
 }
 
-const english = { start: 'Get started', email: 'Email', send: 'Send code', code: 'Access code', home: /What do you want to remember/ }
+const english = { start: 'Get started', email: 'Email', send: 'Send code', code: 'Access code', home: /Add a memory/ }
 
 /** In English, unless the words of another language are given. */
 async function openSignedIn(words = english) {
@@ -139,13 +139,13 @@ describe('in the language of the phone', () => {
       email: 'Correo electrónico',
       send: 'Enviar código',
       code: 'Código de acceso',
-      home: /Qué quieres recordar/,
+      home: /Añade un recuerdo/,
     })
-    await press('Preferencias')
+    await press('Ajustes')
     await user.press(await screen.findByRole('radio', { name: 'English' }))
     expect(await heading('Settings')).toBeOnTheScreen()
-    await press('Back')
-    expect(await button(/What do you want to remember/)).toBeOnTheScreen()
+    await user.press(await screen.findByRole('tab', { name: 'Home' }))
+    expect(await button(/Add a memory/)).toBeOnTheScreen()
   })
 
   it('is in English when the phone has a language the app does not, but memories keep that one', async () => {
@@ -241,7 +241,7 @@ describe('writing', () => {
     await button(/The keys are in the drawer/)
     await press('Settings')
     await user.press(await screen.findByRole('radio', { name: 'Español' }))
-    await press('Atrás')
+    await user.press(await screen.findByRole('tab', { name: 'Inicio' }))
     await press('Guardar un recuerdo')
     await write('Tu recuerdo · obligatorio', 'Las llaves están en el cajón')
     await press('Guardar recuerdo')
@@ -281,7 +281,7 @@ describe('writing', () => {
     await cleanup()
 
     await openApp()
-    await press('Continue your draft Half a mem')
+    await press('Continue your draft')
     expect(await screen.findByLabelText('Your memory · required')).toHaveDisplayValue('Half a mem')
     await press('Discard the draft')
     expect(await screen.findByLabelText('Your memory · required')).toHaveDisplayValue('')
@@ -413,16 +413,18 @@ describe('what is pending', () => {
     api.add(ANA, { text: 'Pick up my papers', task: { dueAt: tonight, completedAt: null } })
     api.add(ANA, { text: 'Pick up my suit', task: { dueAt: inDays(5), completedAt: null } })
     await openSignedIn()
-    expect(await screen.findByText('1 for today')).toBeOnTheScreen()
-    expect(screen.getByText('1 overdue')).toBeOnTheScreen()
-    const due = screen.getAllByRole('button', { name: /(Pending|Overdue)/ }).map((card) => card.props['aria-label'] ?? card.props.accessibilityLabel)
+    expect(await heading('Pending')).toBeOnTheScreen()
+    expect(screen.getByLabelText('3 things to do')).toHaveTextContent('3')
+    const due = screen.getAllByRole('button', { name: /( · Pending|Overdue · )/ }).map((card) => card.props['aria-label'] ?? card.props.accessibilityLabel)
     expect(due).toEqual([expect.stringMatching(/^Pick up my papers/), expect.stringMatching(/^Return the book/)])
+    await press('See all that is pending')
+    expect(await screen.findByText('3 things to do')).toBeOnTheScreen()
   })
 
   it('says so at the start when there is nothing for today', async () => {
     api.add(ANA, { text: 'I lent my ladder' })
     await openSignedIn()
-    expect(await screen.findByText('All done')).toBeOnTheScreen()
+    expect(await screen.findByText('Nothing for today')).toBeOnTheScreen()
   })
 
   it('can be seen in a calendar, one day at a time', async () => {
@@ -577,7 +579,7 @@ describe('reminders', () => {
 
     // Only once.
     await openApp()
-    expect(await button(/What do you want to remember/)).toBeOnTheScreen()
+    expect(await button(/Add a memory/)).toBeOnTheScreen()
     expect(screen).toHavePathname('/')
   })
 
@@ -736,10 +738,11 @@ describe('photos', () => {
     expect(await screen.findAllByLabelText(/^Photo \d of 2$/)).toHaveLength(2)
   })
 
-  it('can start from its button at the start', async () => {
+  it('can be added right after opening the form', async () => {
     photoLibrary.state.taken = 'file:///camera/1.jpg'
     await openSignedIn()
-    await press('New memory with a photo')
+    await press(/Add a memory/)
+    await press('Add photo')
     await press('Take a photo')
     expect(await photo(1, 1)).toBeOnTheScreen()
   })
@@ -829,9 +832,11 @@ describe('photos', () => {
   })
 })
 
-it('starts a memory with a date from its button at the start', async () => {
+it('saves a memory with the day that was chosen', async () => {
   await openSignedIn()
-  await press('New memory with a date')
+  await press(/Add a memory/)
+  await user.press(await screen.findByRole('switch', { name: 'Mark as pending' }))
+  await press('Add a date')
   await press('Next month')
   await user.press((await screen.findAllByRole('radio')).at(-1)!)
   await press('Use this date')
@@ -983,7 +988,7 @@ it('asks to sign in again when the session ends, and continues with the draft', 
   expect(screen.getByLabelText('Email')).toHaveDisplayValue(ANA)
   await press('Send code')
   await write('Access code', '482163')
-  await press('Continue your draft The keys are in the drawer')
+  await press('Continue your draft')
   await press('Save memory')
   await screen.findByText('Memory saved. You can find it now.')
   expect(api.memories.size).toBe(1)
@@ -999,7 +1004,7 @@ it('shows nothing of the previous account to the next one', async () => {
   const held = new Promise<void>((resolve) => (release = resolve))
   api.before = ({ path }) => (path.startsWith('/memories') ? held : undefined)
   await signIn('luis@example.com')
-  await button(/What do you want to remember/)
+  await button(/Add a memory/)
   expect(screen.queryByText('A secret of Ana')).toBeNull()
   await act(async () => release())
   expect(await heading('What matters has a place')).toBeOnTheScreen()
@@ -1028,6 +1033,22 @@ it('deletes the account and says goodbye', async () => {
   expect(await heading('What matters deserves to be remembered.')).toBeOnTheScreen()
   expect(await screen.findByText('Your account and your memories were deleted.')).toBeOnTheScreen()
   expect(api.memories.size).toBe(0)
+})
+
+it('goes from the start to what it offers', async () => {
+  await openSignedIn()
+  // Without households nor companies, there is nothing about them.
+  for (const name of ['My home', 'My company']) expect(screen.queryByRole('button', { name })).toBeNull()
+  await press('Ask. Find what you saved')
+  expect(await screen.findByLabelText('Search your memories')).toBeOnTheScreen()
+  await user.press(await screen.findByRole('tab', { name: 'Home' }))
+  await press('Pending')
+  expect(await screen.findByRole('radio', { name: 'Pending' })).toBeChecked()
+  await user.press(await screen.findByRole('tab', { name: 'Home' }))
+  await press('Recent')
+  expect(await screen.findByRole('radio', { name: 'Recent' })).toBeChecked()
+  await user.press(await screen.findByRole('tab', { name: 'Settings' }))
+  expect(await heading('Settings')).toBeOnTheScreen()
 })
 
 it('remembers the theme', async () => {
@@ -1122,7 +1143,7 @@ describe('speaking', () => {
     await openSignedIn()
     await press('Settings')
     await user.press(await screen.findByRole('radio', { name: 'Español' }))
-    await press('Atrás')
+    await user.press(await screen.findByRole('tab', { name: 'Inicio' }))
     await press('Guardar un recuerdo')
     await press('Dilo en vez de escribirlo')
     await waitFor(() => expect(speech.listening).toBe(true))

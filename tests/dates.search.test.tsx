@@ -57,7 +57,7 @@ describe(`asking about a day, in ${zone}`, () => {
     // From another day: its "tomorrow" has passed.
     api.add(ANA, { text: 'mañana tengo que pagar la luz', mentionedDate: allDay(addDays(SAVED, -7)) })
     await signIn()
-    await press(/^¿Qué quieres recordar/)
+    await press(/Añade un recuerdo/)
     await write('Tu recuerdo · obligatorio', DOCTOR)
     // The date is still offered, and nobody touches it.
     await act(async () => jest.advanceTimersByTime(500))
@@ -143,7 +143,7 @@ describe(`asking about a day, in ${zone}`, () => {
     const tomorrow = atTime(addDays(SAVED, 1), 15, 0).toISOString()
     api.add(ANA, { text: 'Dentista', task: { dueAt: tomorrow, completedAt: null } })
     await signIn()
-    await press(/^¿Qué quieres recordar/)
+    await press(/Añade un recuerdo/)
     await write('Tu recuerdo · obligatorio', DOCTOR)
     await press('Guardar recuerdo')
     await screen.findByText(/^Recuerdo guardado/)
@@ -155,7 +155,7 @@ describe(`asking about a day, in ${zone}`, () => {
 
   it('counts "tomorrow" from when a draft was written, not from when it was sent', async () => {
     await signIn()
-    await press(/^¿Qué quieres recordar/)
+    await press(/Añade un recuerdo/)
     await write('Tu recuerdo · obligatorio', DOCTOR)
     api.online = false
     await press('Guardar recuerdo')

@@ -50,8 +50,12 @@ export function Screen({ header, children, footer, navigation, scroll = true }: 
             {footer}
           </ScrollView>
         )}
-        {navigation && !typing && <View style={[styles.navigation, { paddingBottom: bottom }]}>{navigation}</View>}
       </View>
+      {navigation && !typing && (
+        <View style={[styles.navigation, { paddingBottom: bottom }]}>
+          <View style={styles.navigationContent}>{navigation}</View>
+        </View>
+      )}
     </KeyboardAvoidingView>
   )
 }
@@ -65,6 +69,7 @@ const useStyles = makeStyles(({ colors, spacing, sizes }) => ({
   content: { paddingHorizontal: sizes.gutter, paddingTop: spacing[12], paddingBottom: spacing[24], gap: spacing[16] },
   footer: { flexGrow: 0, flexShrink: 0, maxHeight: '60%' },
   footerContent: { paddingHorizontal: sizes.gutter, paddingTop: spacing[12], gap: spacing[12] },
-  // The centre button rises above the bar.
-  navigation: { paddingHorizontal: spacing[16], paddingTop: spacing[24] },
+  // From side to side, also on a tablet, where only its content keeps the width.
+  navigation: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  navigationContent: { width: '100%', maxWidth: 600, alignSelf: 'center' },
 }))

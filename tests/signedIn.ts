@@ -39,7 +39,7 @@ export async function signIn(email: string, words = en) {
   await write(words.signIn.email, email)
   await press(words.signIn.send)
   await write(words.system.code.label, '482163')
-  await button(new RegExp(words.home.write.replace('?', '\\?')))
+  await button(new RegExp(words.home.saveHint))
 }
 
 export async function open(email = ANA, words = en) {

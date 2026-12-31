@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import {
+  ActionTile,
+  ActionTiles,
   AppHeader,
   Button,
   type ButtonVariant,
@@ -28,7 +30,9 @@ import {
   NavigationBar,
   Notice,
   PhotoThumbnail,
+  QuickAccess,
   ReminderCard,
+  RowGroup,
   Screen,
   SearchField,
   SearchResultCard,
@@ -619,10 +623,31 @@ function Navigation() {
       </Section>
       <Section title="Navigation bar" use="Saving is always one tap away.">
         <Example name="Tap to change">
-          <View style={{ paddingTop: 16 }}>
-            <NavigationBar current={current} onSelect={setCurrent} onSave={nothing} />
-          </View>
+          <NavigationBar current={current} onSelect={setCurrent} onSave={nothing} />
         </Example>
+      </Section>
+      <Section title="Action tiles" use="The two things people come to do. Only on the first screen.">
+        <ActionTiles>
+          <ActionTile main icon="microphoneFilled" title="Save" helper="Add a memory" onPress={nothing} />
+          <ActionTile icon="searchBold" title="Ask" helper="Find what you saved" onPress={nothing} />
+        </ActionTiles>
+      </Section>
+      <Section title="Quick access" use="Up to four places that people go to often.">
+        <QuickAccess
+          label="Shortcuts"
+          items={[
+            { icon: 'homeFilled', label: 'My home', onPress: nothing, selected: true },
+            { icon: 'briefcase', label: 'My company', onPress: nothing },
+            { icon: 'bellFilled', label: 'Pending', onPress: nothing },
+            { icon: 'star', label: 'Recent', onPress: nothing },
+          ]}
+        />
+      </Section>
+      <Section title="Row group" use="Rows that belong together, in one card.">
+        <RowGroup>
+          <SettingRow icon="export" title="Export my memories" onPress={nothing} />
+          <SettingRow icon="signOut" title="Sign out" onPress={nothing} />
+        </RowGroup>
       </Section>
     </>
   )

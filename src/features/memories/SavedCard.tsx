@@ -3,11 +3,18 @@ import { MemoryCard } from '@/design-system'
 import type { Memory } from '@/domain/memory'
 import { useTexts } from '@/ui/ServicesProvider'
 
-export function SavedCard({ memory: { id, text, photos, createdAt }, now }: { memory: Memory; now: Date }) {
+interface SavedCardProps {
+  memory: Memory
+  now: Date
+  compact?: boolean
+}
+
+export function SavedCard({ memory: { id, text, photos, createdAt }, now, compact = false }: SavedCardProps) {
   const router = useRouter()
   const { dates } = useTexts()
   return (
     <MemoryCard
+      compact={compact}
       text={text}
       savedAt={dates.formatSaved(new Date(createdAt), now)}
       {...(photos[0] && { photo: { uri: photos[0].url } })}
