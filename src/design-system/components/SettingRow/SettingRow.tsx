@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/paths'
+import { useGrouped } from '../../internal/grouped'
 import { SwitchTrack } from '../../internal/SwitchTrack'
 import { Touchable } from '../../internal/Touchable'
 import { makeStyles } from '../../theme/ThemeProvider'
@@ -32,7 +33,8 @@ export type SettingRowProps = SwitchRow | LinkRow
 export function SettingRow(props: SettingRowProps) {
   const { title, helper, disabled = false } = props
   const styles = useStyles()
-  const common = { 'aria-label': title, accessibilityHint: helper, 'aria-disabled': disabled, disabled, style: [styles.row, helper !== undefined && styles.withHelper] }
+  const grouped = useGrouped()
+  const common = { 'aria-label': title, accessibilityHint: helper, 'aria-disabled': disabled, disabled, style: [styles.row, helper !== undefined && styles.withHelper, grouped && styles.grouped] }
 
   if (props.onValueChange) {
     const { value, onValueChange } = props
@@ -93,5 +95,6 @@ const useStyles = makeStyles(({ colors, spacing, radii }) => ({
   },
   danger: { minHeight: 56, backgroundColor: colors.dangerBg, borderColor: colors.dangerBg },
   withHelper: { minHeight: 72 },
+  grouped: { borderWidth: 0 },
   text: { flex: 1, gap: spacing[4] },
 }))

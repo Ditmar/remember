@@ -124,7 +124,6 @@ function Navigation() {
           <Stack.Screen name="memory/[id]/index" />
           <Stack.Screen name="memory/[id]/edit" />
           <Stack.Screen name="chat" />
-          <Stack.Screen name="settings" />
           <Stack.Screen name="households" />
           <Stack.Screen name="household/[id]" />
           <Stack.Screen name="things" />

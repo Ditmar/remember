@@ -16,8 +16,8 @@ import { useDestination } from '../spaces/queries'
 import { FormTitle, MemoryForm } from './MemoryForm'
 import { useDraft } from './useDraft'
 
-/** `customer`: the one of the company that it is about. `add`: what it starts with, when it is opened from its button. `item`: the thing that it is about. */
-export function NewMemoryScreen({ add, item, customer }: { add?: 'photo' | 'date' | undefined; item?: string | undefined; customer?: string | undefined }) {
+/** `customer`: the one of the company that it is about. `item`: the thing that it is about. */
+export function NewMemoryScreen({ item, customer }: { item?: string | undefined; customer?: string | undefined }) {
   const router = useRouter()
   const goBack = useGoBack()
   const { contacts } = useServices()
@@ -43,8 +43,7 @@ export function NewMemoryScreen({ add, item, customer }: { add?: 'photo' | 'date
       title={t.newTitle}
       saveLabel={t.save}
       form={form}
-      autoFocus={!add}
-      add={copy === 0 ? add : undefined}
+      autoFocus
       onBack={() => {
         if (form.changed) show({ tone: 'success', message: t.draftKept }, { onNextScreen: true })
         goBack()

@@ -1,6 +1,7 @@
 import { View } from 'react-native'
 import { Icon } from '../../icons/Icon'
 import type { IconName } from '../../icons/paths'
+import { useGrouped } from '../../internal/grouped'
 import { useLines } from '../../internal/largeText'
 import { useCardStyles } from '../../internal/surfaces'
 import { Touchable } from '../../internal/Touchable'
@@ -33,13 +34,14 @@ const looks: Record<ReminderStatus, { icon: IconName; color: ColorName; words: k
 export function ReminderCard({ text, status, when, later = false, onPress, onCompletedChange }: ReminderCardProps) {
   const card = useCardStyles()
   const styles = useStyles()
+  const grouped = useGrouped()
   const lines = useLines(3)
   const words = useWords().reminder
   const { icon } = looks[status]
   const describe = words[looks[status].words]
   const color = status === 'pending' && later ? 'muted' : looks[status].color
   return (
-    <View style={[card.card, styles.row]}>
+    <View style={[!grouped && card.card, styles.row]}>
       {onCompletedChange && (
         <View style={styles.checkbox}>
           <Checkbox
@@ -58,7 +60,7 @@ export function ReminderCard({ text, status, when, later = false, onPress, onCom
       >
         {!onCompletedChange && <Icon name={icon} color={color} />}
         <View style={styles.text}>
-          <Text variant={onCompletedChange ? 'label' : 'bodyMedium'} numberOfLines={lines}>
+          <Text variant={grouped ? 'labelStrong' : onCompletedChange ? 'label' : 'bodyMedium'} numberOfLines={lines}>
             {text}
           </Text>
           <Text variant="auxiliary" color={color}>

@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   Notice,
+  RowGroup,
   SearchField,
   SearchResultCard,
   SettingRow,
@@ -90,9 +91,11 @@ function Examples({ onAsk }: { onAsk: (question: string) => void }) {
         <Text variant="section" heading={2}>
           {t.forExample}
         </Text>
-        {t.examples.map((example) => (
-          <SettingRow key={example} icon="search" title={example} onPress={() => onAsk(example)} />
-        ))}
+        <RowGroup>
+          {t.examples.map((example) => (
+            <SettingRow key={example} icon="search" title={example} onPress={() => onAsk(example)} />
+          ))}
+        </RowGroup>
       </View>
     </>
   )

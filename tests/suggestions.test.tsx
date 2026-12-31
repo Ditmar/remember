@@ -44,7 +44,7 @@ const replace = async (label: string, text: string) => {
 }
 const sentMemory = () => api.callsTo('POST', '/memories').map(({ body }) => body)
 const savedTexts = () => [...api.memories.values()].map(({ text }) => text)
-const atHome = () => screen.findByRole('button', { name: /What do you want to remember/ })
+const atHome = () => screen.findByRole('button', { name: /Add a memory/ })
 const card = () => screen.queryByRole('heading', { name: 'Save this contact too?' })
 
 /** Signs in and writes a memory, without saving it. */
@@ -133,7 +133,7 @@ describe('the contact that a memory has', () => {
     await closeForm(false)
     expect(await screen.findByText('¿Guardaste el contacto?')).toBeOnTheScreen()
     await press('Listo')
-    expect(await button(/Qué quieres recordar/)).toBeOnTheScreen()
+    expect(await button(/Añade un recuerdo/)).toBeOnTheScreen()
   })
 
   it('has to be right before the form opens', async () => {

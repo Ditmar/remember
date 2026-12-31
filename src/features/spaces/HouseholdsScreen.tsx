@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import * as Crypto from 'expo-crypto'
 import { useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
-import { AppHeader, Button, ChoiceChips, ErrorState, Notice, SettingRow, Skeleton, Text, TextField } from '@/design-system'
+import { AppHeader, Button, ChoiceChips, ErrorState, Notice, RowGroup, SettingRow, Skeleton, Text, TextField } from '@/design-system'
 import { explain, hasCode } from '@/domain/errors'
 import type { ReceivedInvitation, SharedKind } from '@/domain/space'
 import { AppScreen } from '@/ui/AppScreen'
@@ -35,15 +35,17 @@ export function HouseholdsScreen() {
       ) : list.isError ? (
         <ErrorState title={t.failed} message={`${explain(list.error, errors)} ${home.safe}`} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : (
-        shared.map((space) => (
-          <SettingRow
-            key={space.id}
-            icon={space.kind === 'organization' ? 'document' : 'home'}
-            title={space.name ?? ''}
-            helper={t.roles[space.role]}
-            onPress={() => router.push({ pathname: '/household/[id]', params: { id: space.id } })}
-          />
-        ))
+        <RowGroup>
+          {shared.map((space) => (
+            <SettingRow
+              key={space.id}
+              icon={space.kind === 'organization' ? 'briefcase' : 'homeFilled'}
+              title={space.name ?? ''}
+              helper={t.roles[space.role]}
+              onPress={() => router.push({ pathname: '/household/[id]', params: { id: space.id } })}
+            />
+          ))}
+        </RowGroup>
       )}
       {received.data?.verified && (
         <>

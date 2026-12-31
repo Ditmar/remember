@@ -16,7 +16,6 @@ import { ApiError, explain } from '@/domain/errors'
 import { AppScreen } from '@/ui/AppScreen'
 import { useServices, useSessionState, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
-import { useGoBack } from '@/ui/useGoBack'
 import { useSharing } from '../spaces/queries'
 import { useSpaceWords } from '../spaces/useSpaceWords'
 import { ReminderSettings } from '../reminders/ReminderSettings'
@@ -27,14 +26,13 @@ const themes: ThemePreference[] = ['light', 'dark', 'system']
 export function SettingsScreen() {
   const styles = useStyles()
   const router = useRouter()
-  const goBack = useGoBack()
   const state = useSessionState()
   const { preference, setPreference } = useThemePreference()
   const { settings: t } = useTexts()
   const spaces = useSpaceWords()
   const shares = useSharing()
   return (
-    <AppScreen header={<AppHeader variant="back" title={t.title} onBack={goBack} />}>
+    <AppScreen tab="settings" header={<AppHeader variant="title" title={t.title} />}>
       <View style={styles.email}>
         <Text variant="label" color="muted">
           {t.email}
@@ -121,7 +119,8 @@ function DeleteAccount() {
     setProblem(undefined)
     try {
       await session.deleteAccount()
-      show({ tone: 'success', message: t.accountDeleted }, { onNextScreen: true })
+      // On the way there the start is the current screen for a moment.
+      show({ tone: 'success', message: t.accountDeleted }, { onNextScreen: '/welcome' })
     } catch (error) {
       if (error instanceof ApiError) setProblem(`${t.notDeleted} ${explain(error, errors)}`)
     } finally {

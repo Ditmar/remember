@@ -285,7 +285,7 @@ it('SearchResultCard shows the original words and highlights the answer', async 
     />,
   )
   expect(screen.getByText(text)).toBeOnTheScreen()
-  expect(screen.getByText('Carlos')).toHaveStyle({ color: '#8945C6' })
+  expect(screen.getByText('Carlos')).toHaveStyle({ color: '#125BC3' })
   expect(screen.getByRole('button')).toHaveAccessibleName(`Best match. ${text}. Saved on Nov 8, 6:20 PM`)
 })
 
@@ -305,8 +305,9 @@ it('NavigationBar marks where you are, and saves', async () => {
   expect(screen.getByRole('tab', { name: 'Home' })).toBeSelected()
   expect(screen.getByRole('tab', { name: 'Search' })).not.toBeSelected()
   await user.press(screen.getByRole('tab', { name: 'Search' }))
+  await user.press(screen.getByRole('tab', { name: 'Settings' }))
   await user.press(screen.getByRole('button', { name: 'Save a memory' }))
-  expect(onSelect).toHaveBeenCalledWith('search')
+  expect(onSelect.mock.calls).toEqual([['search'], ['settings']])
   expect(onSave).toHaveBeenCalledTimes(1)
 })
 

@@ -35,8 +35,6 @@ interface MemoryFormProps {
   /** Something to say above the fields. */
   children?: ReactNode
   autoFocus?: boolean
-  /** Opens this at the start. */
-  add?: 'photo' | 'date' | undefined
   onBack: () => void
   /** `added`: what the API filled in. */
   onSaved: (result: SavedDraft & { added: Added }) => void
@@ -44,7 +42,7 @@ interface MemoryFormProps {
 
 type Problem = { kind: 'failed'; message: string } | { kind: 'conflict'; latest: Memory } | { kind: 'deleted' }
 
-export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, add, onBack, onSaved }: MemoryFormProps) {
+export function MemoryForm({ title, saveLabel, form, children, autoFocus = false, onBack, onSaved }: MemoryFormProps) {
   const { memories, reminders, photos, language } = useServices()
   const { form: t, repeat, errors: errorWords, dates } = useTexts()
   const client = useQueryClient()
@@ -55,8 +53,8 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
   const [rejected, setRejected] = useState<DraftErrors>({})
   const [problem, setProblem] = useState<Problem | null>(null)
   const [saving, setSaving] = useState(false)
-  const [addingPhoto, setAddingPhoto] = useState(add === 'photo')
-  const [choosingDay, setChoosingDay] = useState(add === 'date')
+  const [addingPhoto, setAddingPhoto] = useState(false)
+  const [choosingDay, setChoosingDay] = useState(false)
   const canAddPhoto = useFlag('photos') && !addingPhoto && draft.photos.length < MAX_PHOTOS
   const can = abilitiesOf(draft, useFlag('suggestions'), useFlag('series'))
   // The things of the house are known by it.

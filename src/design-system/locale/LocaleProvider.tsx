@@ -7,11 +7,13 @@ import type { Status } from '../components/StatusChip/StatusChip'
 export interface SystemWords {
   back: string
   settings: string
+  /** Under the name of the app. */
+  tagline: string
   cancel: string
   tryAgain: string
   /** While a list loads. */
   loading: string
-  navigation: { main: string; home: string; memories: string; search: string; save: string; saveMemory: string }
+  navigation: { main: string; home: string; memories: string; search: string; settings: string; save: string; saveMemory: string }
   search: { label: string; placeholder: string; clear: string }
   code: { label: string; helper: (length: number) => string }
   date: {
@@ -56,6 +58,7 @@ export interface LocaleSettings {
 export const englishWords: SystemWords = {
   back: 'Back',
   settings: 'Settings',
+  tagline: 'Your smart memory',
   cancel: 'Cancel',
   tryAgain: 'Try again',
   loading: 'Loading your memories',
@@ -64,7 +67,8 @@ export const englishWords: SystemWords = {
     home: 'Home',
     memories: 'Memories',
     search: 'Search',
-    save: 'Save',
+    settings: 'Settings',
+    save: 'New',
     saveMemory: 'Save a memory',
   },
   search: { label: 'Search your memories', placeholder: 'Ask about your memories', clear: 'Clear search' },

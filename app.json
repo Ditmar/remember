@@ -6,7 +6,7 @@
     "scheme": "recuerda",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F6F5FB",
+    "backgroundColor": "#F2F7FF",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -44,9 +44,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F5FB",
+          "backgroundColor": "#F2F7FF",
           "dark": {
-            "backgroundColor": "#17131F"
+            "backgroundColor": "#0C1728"
           }
         }
       ],
