@@ -23,6 +23,8 @@ export interface Memory {
   mentionedDate: NoteDate | null
   /** Null in the personal space, and from an API from before the others. */
   shared: Shared | null
+  /** The customer of the company that it is about. */
+  customerId?: string
   documents: MemoryDocument[]
   facts: Fact[]
   warranty: Warranty | null

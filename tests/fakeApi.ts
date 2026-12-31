@@ -283,6 +283,8 @@ export class FakeApi {
         const dateOf = (m: FakeMemory) => m.task?.dueAt ?? m.mentionedDate?.at ?? ''
         all = all.filter((m) => dateOf(m) >= dateFrom && dateOf(m) < dateTo).sort((a, b) => dateOf(a).localeCompare(dateOf(b)))
       }
+      const customer = query.get('customerId')
+      if (customer) all = all.filter(({ customerId }) => customerId === customer)
       for (const detail of ['person', 'place', 'item'] as const) {
         const wanted = query.get(detail)?.toLowerCase()
         if (wanted) all = all.filter((m) => m[detail]?.toLowerCase() === wanted)

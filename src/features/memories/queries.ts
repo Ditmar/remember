@@ -117,6 +117,7 @@ async function refreshLists(client: QueryClient): Promise<void> {
     client.invalidateQueries({ queryKey: keys.searches }),
     client.invalidateQueries({ queryKey: keys.days }),
     refreshHouse(client),
+    client.invalidateQueries({ queryKey: ['company'] }),
   ])
 }
 

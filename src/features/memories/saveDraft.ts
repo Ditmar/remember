@@ -53,7 +53,7 @@ export async function saveDraft(memories: MemoriesApi, draft: Draft, read: ReadP
 async function saveText(memories: MemoriesApi, draft: Draft): Promise<CreatedMemory | { conflict: Memory }> {
   const content = contentOfDraft(draft)
   const writtenAt = draft.writtenAt ? new Date(draft.writtenAt) : new Date()
-  if (!draft.original) return memories.create(draft.id, content, writtenAt, placementOfDraft(draft))
+  if (!draft.original) return memories.create(draft.id, content, writtenAt, placementOfDraft(draft), draft.customerId)
 
   const { id, updatedAt } = draft.original
   const changes = changesBetween(contentOf(draft.original), content)

@@ -2,6 +2,7 @@ import { getCalendars, getLocales } from 'expo-localization'
 import type { ThemePreference } from '@/design-system'
 import { AccountApi } from './api/account'
 import { createHttp } from './api/http'
+import { CompaniesApi } from './api/companies'
 import { MemoriesApi } from './api/memories'
 import { contacts } from './contacts/editor'
 import { Flags } from './flags/flags'
@@ -64,6 +65,7 @@ export function createServices(baseUrl: string) {
     documents,
     currentSpace,
     spaces: new SpacesApi(session.send),
+    companies: new CompaniesApi(session.send),
     contacts,
     memories: new MemoriesApi(
       session.send,

@@ -16,6 +16,8 @@ const defaults = {
   mentionedDates: false,
   /** Households: sharing memories with other people, and the things of the house. */
   households: false,
+  /** Organizations, with their customers, products and orders. */
+  companies: false,
   /** PDF and audio can be added to memories. */
   documents: false,
   /** The API reads what memories say: loans, purchases and warranties. */

@@ -4,6 +4,7 @@ import { canManage, canWrite, nameOf } from '@/domain/space'
 import { useSessionState, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useHousehold } from './queries'
+import { useSpaceWords } from './useSpaceWords'
 
 /** What the person can do with a memory. The API decides: this only hides the buttons that would not work. */
 export function useAbilities({ shared }: Memory): { edit: boolean; delete: boolean } {
@@ -18,8 +19,9 @@ export function useAbilities({ shared }: Memory): { edit: boolean; delete: boole
 /** Where it is, who wrote it and who sees it. Nothing in the personal space. */
 export function SharedWith({ memory: { shared } }: { memory: Memory }) {
   const now = useNow()
-  const { spaces: t, dates } = useTexts()
+  const { dates } = useTexts()
   const { data } = useHousehold(shared?.spaceId ?? null)
+  const t = useSpaceWords(data?.kind)
   if (!shared || !data) return null
   const author = data.members.find(({ userId }) => userId === shared.authorId)
   const names = shared.with.flatMap((id) => data.members.filter(({ userId }) => userId === id).map(nameOf))

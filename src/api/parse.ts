@@ -88,6 +88,7 @@ export function memory(value: unknown): Memory {
         until: nullable(shared.until, date),
       }
     }),
+    ...(typeof data.customerId === 'string' && { customerId: data.customerId }),
     documents: list(data.documents ?? [], (value) => {
       const document = record(value)
       return {

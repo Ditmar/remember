@@ -1,6 +1,6 @@
 import type { Warranty } from '@/domain/facts'
 import type { Memory } from '@/domain/memory'
-import type { Household, Invitation, Member, ReceivedInvitation, Role, Space } from '@/domain/space'
+import type { Household, Invitation, Member, ReceivedInvitation, Role, SharedKind, Space } from '@/domain/space'
 import type { SendAsUser } from './memories'
 import { list, memory, nullable, oneOf, record, string, warranty } from './parse'
 
@@ -45,15 +45,15 @@ export class SpacesApi {
   }
 
   /** It can be tried again with the same id. */
-  create(id: string, name: string, memberName: string | null): Promise<Space> {
-    return this.send({ method: 'POST', path: '/spaces', body: { id, kind: 'household', name, memberName }, parse: space })
+  create(id: string, kind: SharedKind, name: string, memberName: string | null): Promise<Space> {
+    return this.send({ method: 'POST', path: '/spaces', body: { id, kind, name, memberName }, parse: space })
   }
 
   rename(id: string, name: string): Promise<Household> {
     return this.send({ method: 'PATCH', path: pathOf(id), body: { name }, parse: household })
   }
 
-  editMember(id: string, userId: string, changes: { role?: Role; name?: string | null }): Promise<Household> {
+  editMember(id: string, userId: string, changes: { role?: Role; name?: string | null; departmentId?: string | null }): Promise<Household> {
     return this.send({ method: 'PATCH', path: `${pathOf(id)}/members/${encodeURIComponent(userId)}`, body: changes, parse: household })
   }
 
@@ -143,8 +143,8 @@ function space(value: unknown): Space {
 }
 
 function member(value: unknown): Member {
-  const { userId, email, name, role: theirs, isYou } = record(value)
-  return { userId: string(userId), email: string(email), name: nullable(name, string), role: role(theirs), isYou: isYou === true }
+  const { userId, email, name, role: theirs, isYou, departmentId } = record(value)
+  return { userId: string(userId), email: string(email), name: nullable(name, string), role: role(theirs), isYou: isYou === true, departmentId: nullable(departmentId ?? null, string) }
 }
 
 function invitation(value: unknown): Invitation {

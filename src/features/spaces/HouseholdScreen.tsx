@@ -6,20 +6,23 @@ import {
   AppHeader, Button, ChoiceChips, ConfirmationDialog, EmptyState, ErrorState, makeStyles, Notice, SettingRow, Skeleton, Text, TextField,
 } from '@/design-system'
 import { explain, hasCode } from '@/domain/errors'
-import { canChange, canManage, type Household, householdRoles, type Member, nameOf, type Role } from '@/domain/space'
+import { canChange, canManage, type Household, type Member, nameOf, type Role, rolesOf } from '@/domain/space'
 import { AppScreen } from '@/ui/AppScreen'
 import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
 import { useNow } from '@/ui/useNow'
+import { useCompany } from '../company/queries'
 import { refreshSpaces, useHousehold } from './queries'
 import { useAction } from './useAction'
+import { useSpaceWords } from './useSpaceWords'
 
 /** Who is in a household, and what the person can change there. */
 export function HouseholdScreen({ id }: { id: string }) {
   const goBack = useGoBack('/households')
-  const { spaces: t, house, errors, home } = useTexts()
+  const { house, errors, home } = useTexts()
   const { data, error, isFetching, refetch } = useHousehold(id)
+  const t = useSpaceWords(data?.kind)
   const isGone = hasCode(error, 'not_found', 'invalid_input')
   return (
     <AppScreen header={<AppHeader variant="back" title={data?.name ?? t.settings} onBack={goBack} />}>
@@ -52,7 +55,7 @@ function Card({ children }: { children: ReactNode }) {
 }
 
 function People({ household }: { household: Household }) {
-  const { spaces: t } = useTexts()
+  const t = useSpaceWords(household.kind)
   return (
     <>
       <Title>{t.people}</Title>
@@ -67,19 +70,22 @@ function Person({ member, household }: { member: Member; household: Household })
   const client = useQueryClient()
   const { spaces } = useServices()
   const { show } = useSnackbar()
-  const { spaces: t } = useTexts()
+  const t = useSpaceWords(household.kind)
   const { run, working, problem, clear } = useAction()
   const [asking, setAsking] = useState(false)
   const [open, setOpen] = useState(false)
   const name = nameOf(member)
-  const about = [member.name && member.email, t.roles[member.role], member.isYou && t.you].filter(Boolean).join(' · ')
+  const { company } = useTexts()
+  const departments = useCompany(household.kind === 'organization' ? household.id : '').data?.departments ?? []
+  const department = departments.find(({ id }) => id === member.departmentId)?.name
+  const about = [member.name && member.email, t.roles[member.role], department, member.isYou && t.you].filter(Boolean).join(' · ')
   const isChangeable = canManage(household) && canChange(household.role, member.role)
-  const roles = householdRoles.filter((role) => canChange(household.role, role))
+  const roles = rolesOf(household.kind).filter((role) => canChange(household.role, role))
 
-  const setRole = (role: Role) =>
+  const change = (changes: { role: Role } | { departmentId: string | null }) =>
     run(
       async () => {
-        await spaces.editMember(household.id, member.userId, { role })
+        await spaces.editMember(household.id, member.userId, changes)
         await refreshSpaces(client)
       },
       { conflict: t.lastOwner },
@@ -111,9 +117,21 @@ function Person({ member, household }: { member: Member; household: Household })
             label={t.changeRole(name)}
             options={roles.map((role) => ({ value: role, label: t.roles[role] }))}
             value={member.role}
-            onChange={(role) => void setRole(role)}
+            onChange={(role) => void change({ role })}
             disabled={working}
           />
+          {departments.length > 0 && (
+            <>
+              <Text variant="label">{company.settings.department(name)}</Text>
+              <ChoiceChips
+                label={company.settings.department(name)}
+                options={[{ value: '', label: company.settings.noDepartment }, ...departments.map(({ id, name }) => ({ value: id, label: name }))]}
+                value={member.departmentId ?? ''}
+                onChange={(id) => void change({ departmentId: id || null })}
+                disabled={working}
+              />
+            </>
+          )}
           {problem !== undefined && !asking && <Notice tone="error" title={t.cantDo} message={problem} />}
           {!member.isYou && <Button variant="dangerText" label={t.remove} onPress={() => setAsking(true)} disabled={working} />}
         </Card>
@@ -139,13 +157,14 @@ function Invite({ household }: { household: Household }) {
   const now = useNow()
   const client = useQueryClient()
   const { spaces } = useServices()
-  const { spaces: t, dates } = useTexts()
+  const { dates } = useTexts()
+  const t = useSpaceWords(household.kind)
   const { run, working, problem } = useAction()
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('member')
   const [wrong, setWrong] = useState(false)
   const [invited, setInvited] = useState<string | null>(null)
-  const roles = householdRoles.filter((one) => one !== 'owner' && canChange(household.role, one))
+  const roles = rolesOf(household.kind).filter((one) => one !== 'owner' && canChange(household.role, one))
   const refresh = () => refreshSpaces(client)
   const tell = (to: string) => void Share.share({ message: t.message(household.name ?? '', to) }).catch(() => {})
 
@@ -222,7 +241,7 @@ function Names({ household }: { household: Household }) {
   const client = useQueryClient()
   const { spaces } = useServices()
   const { show } = useSnackbar()
-  const { spaces: t } = useTexts()
+  const t = useSpaceWords(household.kind)
   const { run, working, problem } = useAction()
   const me = household.members.find(({ isYou }) => isYou)
   const [name, setName] = useState(household.name ?? '')
@@ -252,7 +271,7 @@ function Leave({ household }: { household: Household }) {
   const client = useQueryClient()
   const { spaces } = useServices()
   const { show } = useSnackbar()
-  const { spaces: t } = useTexts()
+  const t = useSpaceWords(household.kind)
   const { run, working, problem, clear } = useAction()
   const [asking, setAsking] = useState(false)
   const me = household.members.find(({ isYou }) => isYou)

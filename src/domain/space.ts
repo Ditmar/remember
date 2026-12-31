@@ -17,6 +17,8 @@ export interface Member {
   name: string | null
   role: Role
   isYou: boolean
+  /** Only in an organization. */
+  departmentId: string | null
 }
 
 export interface Invitation {
@@ -42,6 +44,11 @@ export const nameOf = ({ name, email }: Pick<Member, 'name' | 'email'>): string 
 
 /** The roles of a household, from the one that can do the most. */
 export const householdRoles = ['owner', 'admin', 'member', 'viewer'] as const satisfies Role[]
+export const rolesOf = (kind: SpaceKind): readonly Role[] =>
+  kind === 'organization' ? ['owner', 'admin', 'manager', 'supervisor', 'member', 'seller', 'viewer'] : householdRoles
+
+/** Those that are shared. */
+export type SharedKind = Exclude<SpaceKind, 'personal'>
 
 /** The same table as in the API, which is the one that decides: here it only hides what would not work. */
 export const canWrite = ({ role }: Pick<Space, 'role'>): boolean => role !== 'viewer'

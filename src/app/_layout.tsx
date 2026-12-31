@@ -129,6 +129,18 @@ function Navigation() {
           <Stack.Screen name="things" />
           <Stack.Screen name="thing/[id]" />
           <Stack.Screen name="loans" />
+          <Stack.Screen name="company/follow-ups" />
+          <Stack.Screen name="company/customers" />
+          <Stack.Screen name="company/customer/[id]/index" />
+          <Stack.Screen name="company/customer/[id]/edit" />
+          <Stack.Screen name="company/customer/new" />
+          <Stack.Screen name="company/deals" />
+          <Stack.Screen name="company/deal/[id]/index" />
+          <Stack.Screen name="company/deal/[id]/edit" />
+          <Stack.Screen name="company/deal/new" />
+          <Stack.Screen name="company/products" />
+          <Stack.Screen name="company/report" />
+          <Stack.Screen name="company/settings" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
           <Stack.Screen name="welcome" />
