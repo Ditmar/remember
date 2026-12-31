@@ -7,6 +7,17 @@ module.exports = defineConfig([
   expo,
   { ignores: ['dist/*', '.expo/*', 'coverage/*', 'expo-env.d.ts'] },
   {
+    // Node and browsers have these, so the tests pass, but Hermes, the engine on the phone, throws.
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { property: 'toSorted', message: 'Hermes does not have it, and the app would close. Use [...list].sort().' },
+        { object: 'Array', property: 'fromAsync', message: 'Hermes does not have it.' },
+      ],
+    },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/design-system/tokens/**'],
     rules: {

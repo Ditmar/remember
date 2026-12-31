@@ -317,7 +317,7 @@ const emptyWords: Record<ReadLanguage, ReadonlySet<string>> = {
 /** The question without those places, or nothing if what is left asks nothing. In doubt, it does. */
 function restOf(question: string, clean: string, places: { start: number; end: number }[], language: ReadLanguage): string {
   let rest = question
-  for (const { start, end } of places.toSorted((a, b) => b.start - a.start)) {
+  for (const { start, end } of [...places].sort((a, b) => b.start - a.start)) {
     const before = rest.slice(0, start).replace(/(?:(?<!\p{L})(?:para|por|en|de|del|a|y|el|la|las|los|este|d[ií]a|desde|for|on|at|by|and|the|from)\s+)+$/iu, '')
     rest = `${before} ${rest.slice(exactEnd(question, clean, end))}`
   }
