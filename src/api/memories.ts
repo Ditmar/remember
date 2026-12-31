@@ -123,6 +123,12 @@ export class MemoriesApi {
     return [...found.values()]
   }
 
+  /** The latest ones that are about a customer of a company. */
+  async about(space: string, customerId: string, signal?: AbortSignal): Promise<Memory[]> {
+    const query = new URLSearchParams({ spaceId: space, customerId, limit: '50' })
+    return this.send({ method: 'GET', path: `/memories?${query}`, signal, parse: (body) => list(record(body).items, memory) })
+  }
+
   get(id: string, signal?: AbortSignal): Promise<Memory> {
     return this.send({ method: 'GET', path: pathOf(id), signal, parse: memory })
   }
@@ -133,12 +139,12 @@ export class MemoriesApi {
    * What was suggested for other words is forgotten. `writtenAt` says which day
    * "tomorrow" is, if it waited on the device before being sent.
    */
-  async create(id: string, content: MemoryContent, writtenAt = new Date(), to: Placement = PERSONAL): Promise<CreatedMemory> {
+  async create(id: string, content: MemoryContent, writtenAt = new Date(), to: Placement = PERSONAL, customerId?: string): Promise<CreatedMemory> {
     const region = this.suggesting()?.region
     const { checklist, ...others } = content
     const written = sent({ ...others, ...(checklist.length > 0 && { checklist }) })
     const mentionedDate = this.mentioned((language) => findNoteDate(content.text, language, writtenAt))
-    const body = { id, ...placed(to), ...written, language: this.language(), ...(mentionedDate && { mentionedDate }), ...(region && { region }) }
+    const body = { id, ...placed(to), ...(customerId && { customerId }), ...written, language: this.language(), ...(mentionedDate && { mentionedDate }), ...(region && { region }) }
     const created = await this.send({
       method: 'POST',
       path: '/memories',

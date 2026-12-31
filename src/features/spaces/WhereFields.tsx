@@ -5,7 +5,8 @@ import { addDays, endOfDay } from '@/domain/dates'
 import { ASK, type Draft, type DraftErrors } from '@/domain/draft'
 import { canWrite, EVERYONE, nameOf, type Visibility } from '@/domain/space'
 import { useFlag, useSessionState, useTexts } from '@/ui/ServicesProvider'
-import { useCurrentSpace, useHousehold } from './queries'
+import { AboutCustomer } from '../company/AboutCustomer'
+import { useCurrentSpace, useHousehold, useSharing } from './queries'
 
 interface WhereFieldsProps {
   draft: Draft
@@ -24,7 +25,7 @@ export function WhereFields({ draft, errors, onChange, now, disabled }: WhereFie
   const { form, spaces, dates } = useTexts()
   const t = form.where
   const session = useSessionState()
-  const isOn = useFlag('households')
+  const isOn = useSharing()
   const warns = useFlag('serverNotifications')
   const { shared } = useCurrentSpace()
   const { space, audience, original } = draft
@@ -56,12 +57,13 @@ export function WhereFields({ draft, errors, onChange, now, disabled }: WhereFie
         options={[{ value: PERSONAL, label: spaces.personal }, ...places.map(({ id, name }) => ({ value: id, label: name ?? '' }))]}
         value={space === ASK ? null : (space ?? PERSONAL)}
         // The people of one household are not those of another.
-        onChange={(next) => onChange({ space: next === PERSONAL ? null : next, audience: EVERYONE })}
+        onChange={(next) => onChange({ space: next === PERSONAL ? null : next, audience: EVERYONE, customerId: undefined })}
         disabled={disabled}
       />
       {errors.space !== undefined && <Problem>{errors.space}</Problem>}
       {inHousehold && (
         <>
+          {draft.customerId && <AboutCustomer space={space} id={draft.customerId} />}
           <Text variant="label" heading={3}>
             {t.who}
           </Text>

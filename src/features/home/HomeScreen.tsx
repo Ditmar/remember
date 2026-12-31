@@ -12,6 +12,7 @@ import { SavedCard } from '../memories/SavedCard'
 import { TaskCard } from '../memories/TaskCard'
 import { InvitationNotice, SpaceBar } from '../spaces/SpaceBar'
 import { useCurrentSpace } from '../spaces/queries'
+import { CompanyLinks } from '../company/CompanyLinks'
 import { AgendaCard } from './AgendaCard'
 import { HouseLinks } from './HouseLinks'
 import { WriteBox } from './WriteBox'
@@ -108,7 +109,7 @@ export function HomeScreen() {
       <InvitationNotice />
       <SpaceBar />
       {content}
-      <HouseLinks space={space} />
+      {space?.kind === 'organization' ? <CompanyLinks space={space} /> : <HouseLinks space={space} />}
     </AppScreen>
   )
 }

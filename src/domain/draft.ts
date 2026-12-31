@@ -31,6 +31,8 @@ export interface Draft {
   space: string | null
   /** Who sees it there. It says nothing in the personal one. */
   audience: Audience
+  /** The customer that a new one is about. */
+  customerId?: string | undefined
   /** Only when editing: the memory as it was when the person started. */
   original: Memory | null
 }
@@ -69,7 +71,7 @@ export interface DraftWords {
 /** The same limits as the API. */
 const limits = { text: 4000, detail: 120 }
 
-export function emptyDraft(id: string, start: Partial<Pick<Draft, 'space' | 'item'>> = {}): Draft {
+export function emptyDraft(id: string, start: Partial<Pick<Draft, 'space' | 'item' | 'customerId' | 'pending'>> = {}): Draft {
   return {
     id,
     text: '',

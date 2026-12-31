@@ -13,14 +13,20 @@ const keys = {
   loans: (space: string | null) => ['house', 'loans', space] as const,
 }
 
+/** Whether there is anyone to share with, at home or at work. */
+export function useSharing(): boolean {
+  const [households, companies] = [useFlag('households'), useFlag('companies')]
+  return households || companies
+}
+
 /** The personal one first. Nothing is asked while households are off. */
 export function useSpaces() {
   const { spaces } = useServices()
-  return useQuery({ queryKey: keys.spaces, queryFn: ({ signal }) => spaces.list(signal), enabled: useFlag('households') })
+  return useQuery({ queryKey: keys.spaces, queryFn: ({ signal }) => spaces.list(signal), enabled: useSharing() })
 }
 
 export function useHousehold(id: string | null) {
-  const isOn = useFlag('households')
+  const isOn = useSharing()
   const { spaces } = useServices()
   return useQuery({ queryKey: keys.one(id ?? ''), queryFn: ({ signal }) => spaces.get(id!, signal), enabled: isOn && id !== null })
 }
@@ -30,7 +36,7 @@ export function useReceivedInvitations() {
   return useQuery({
     queryKey: keys.received,
     queryFn: ({ signal }) => spaces.received(signal),
-    enabled: useFlag('households'),
+    enabled: useSharing(),
     refetchOnWindowFocus: 'always',
   })
 }
@@ -38,11 +44,12 @@ export function useReceivedInvitations() {
 /** Which space the lists show. One that the person is no longer in is as if it had not been chosen. */
 export function useCurrentSpace(): { id: string | null; chosen: boolean; space: Space | undefined; shared: Space[] } {
   const { currentSpace } = useServices()
-  const isOn = useFlag('households')
+  const isOn = useSharing()
   const choice = useSyncExternalStore(currentSpace.subscribe, currentSpace.get, currentSpace.get)
   const { data } = useSpaces()
+  const on = { personal: false, household: useFlag('households'), organization: useFlag('companies') }
   if (!isOn) return { id: null, chosen: true, space: undefined, shared: [] }
-  const shared = data?.filter(({ kind }) => kind === 'household') ?? []
+  const shared = data?.filter(({ kind }) => on[kind]) ?? []
   const space = shared.find(({ id }) => id === choice.id)
   const isGone = choice.id !== null && data !== undefined && !space
   return { id: isGone ? null : choice.id, chosen: choice.chosen && !isGone, space, shared }
@@ -72,5 +79,5 @@ export const refreshHouse = (client: QueryClient): Promise<void> => client.inval
 
 /** Someone came in or out: also what is seen of each space. */
 export async function refreshSpaces(client: QueryClient): Promise<void> {
-  await Promise.all([keys.spaces, keys.received, keys.house, ['memories'], ['search'], ['days'], ['dated'], ['memory']].map((queryKey) => client.invalidateQueries({ queryKey })))
+  await Promise.all([keys.spaces, keys.received, keys.house, ['company'], ['memories'], ['search'], ['days'], ['dated'], ['memory']].map((queryKey) => client.invalidateQueries({ queryKey })))
 }

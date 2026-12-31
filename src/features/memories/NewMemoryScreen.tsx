@@ -14,8 +14,8 @@ import { useDestination } from '../spaces/queries'
 import { FormTitle, MemoryForm } from './MemoryForm'
 import { useDraft } from './useDraft'
 
-/** `add`: what it starts with, when it is opened from its button. `item`: the thing that it is about. */
-export function NewMemoryScreen({ add, item }: { add?: 'photo' | 'date' | undefined; item?: string | undefined }) {
+/** `customer`: the one of the company that it is about. `add`: what it starts with, when it is opened from its button. `item`: the thing that it is about. */
+export function NewMemoryScreen({ add, item, customer }: { add?: 'photo' | 'date' | undefined; item?: string | undefined; customer?: string | undefined }) {
   const router = useRouter()
   const goBack = useGoBack()
   const { contacts } = useServices()
@@ -23,7 +23,7 @@ export function NewMemoryScreen({ add, item }: { add?: 'photo' | 'date' | undefi
   const { form: t } = useTexts()
   const [copy, setCopy] = useState(0)
   const space = useDestination()
-  const form = useDraft('new', () => emptyDraft(Crypto.randomUUID(), { space, ...(item && { item }) }))
+  const form = useDraft('new', () => emptyDraft(Crypto.randomUUID(), { space, ...(item && { item }), ...(customer && { customerId: customer, pending: true }) }))
   /** Something to offer once it is saved. It is never kept on the device. */
   const [offer, setOffer] = useState<{ memory: Memory; suggestion: Suggestion } | null>(null)
   const finish = () => router.dismissTo('/')

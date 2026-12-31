@@ -12,6 +12,7 @@ import { useGoBack } from '@/ui/useGoBack'
 import { useInOrder } from '@/ui/useInOrder'
 import { useNow } from '@/ui/useNow'
 import { useRemindersStatus } from '../reminders/useRemindersStatus'
+import { AboutCustomer } from '../company/AboutCustomer'
 import { DocumentList } from '../house/DocumentList'
 import { FactsCard } from '../house/FactsCard'
 import { SharedWith, useAbilities } from '../spaces/SharedWith'
@@ -68,6 +69,7 @@ function Details({ memory }: { memory: Memory }) {
     >
       {task && <TaskNotice task={task} isShared={memory.shared !== null} />}
       <SharedWith memory={memory} />
+      {memory.customerId && memory.shared && <AboutCustomer space={memory.shared.spaceId} id={memory.customerId} opens />}
       <View style={styles.card}>
         <Text variant="auxiliary" color="muted">
           {t.savedOn(dates.formatExact(new Date(createdAt)))}

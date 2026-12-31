@@ -1,9 +1,11 @@
 import type { Role } from '@/domain/space'
+import { FakeCompanies } from './fakeCompanies'
 
 export interface FakeSpace {
   id: string
+  kind: 'household' | 'organization'
   name: string
-  members: { email: string; role: Role; name: string | null }[]
+  members: { email: string; role: Role; name: string | null; departmentId?: string | null }[]
   invitations: { id: string; email: string; role: Role; by: string; expiresAt: string }[]
 }
 
@@ -19,12 +21,13 @@ export const userId = (email: string) => `user-${email}`
 /** The households of the API in memory, with the rules that the app depends on. */
 export class FakeSpaces {
   readonly all = new Map<string, FakeSpace>()
+  readonly companies = new FakeCompanies()
   private count = 0
 
   /** One made on another device. The first person is the owner. */
-  add(name: string, members: Record<string, Role>): FakeSpace {
+  add(name: string, members: Record<string, Role>, kind: FakeSpace['kind'] = 'household'): FakeSpace {
     const id = `00000000-0000-4000-9000-${String(++this.count).padStart(12, '0')}`
-    const space: FakeSpace = { id, name, members: Object.entries(members).map(([email, role]) => ({ email, role, name: null })), invitations: [] }
+    const space: FakeSpace = { id, kind, name, members: Object.entries(members).map(([email, role]) => ({ email, role, name: null })), invitations: [] }
     this.all.set(id, space)
     return space
   }
@@ -52,7 +55,7 @@ export class FakeSpaces {
       if (!verified) return error(403, 'email_not_verified', 'Sign in with a code first.')
       const known = this.of(email, body.id as string)
       if (known) return { status: 200, body: this.brief(email, known) }
-      const space: FakeSpace = { id: body.id as string, name: body.name as string, members: [{ email, role: 'owner', name: body.memberName as string | null }], invitations: [] }
+      const space: FakeSpace = { id: body.id as string, kind: body.kind as FakeSpace['kind'], name: body.name as string, members: [{ email, role: 'owner', name: body.memberName as string | null }], invitations: [] }
       this.all.set(space.id, space)
       return { status: 201, body: this.brief(email, space) }
     }
@@ -60,6 +63,8 @@ export class FakeSpaces {
     if (!space) return missing
     const mine = space.members.find((member) => member.email === email)!
     const isManager = mine.role === 'owner' || mine.role === 'admin'
+    const company = space.kind === 'organization' && this.companies.answer({ space: id, email, role: mine.role }, method, path, body)
+    if (company) return company
     if (part === 'members') {
       const member = space.members.find((one) => userId(one.email) === other)
       if (!member) return missing
@@ -92,7 +97,7 @@ export class FakeSpaces {
   private answerInvitations(email: string, verified: boolean, method: string, id: string, action: string | undefined, body: Record<string, unknown>): Answer {
     const mine = [...this.all.values()].flatMap((space) => space.invitations.filter((one) => one.email === email).map((invitation) => ({ space, invitation })))
     if (method === 'GET') {
-      const items = verified ? mine.map(({ space, invitation: one }) => ({ id: one.id, spaceName: space.name, kind: 'household', role: one.role, invitedBy: one.by, expiresAt: one.expiresAt })) : []
+      const items = verified ? mine.map(({ space, invitation: one }) => ({ id: one.id, spaceName: space.name, kind: space.kind, role: one.role, invitedBy: one.by, expiresAt: one.expiresAt })) : []
       return { status: 200, body: { items, verified } }
     }
     const found = mine.find(({ invitation }) => invitation.id === id)
@@ -103,8 +108,8 @@ export class FakeSpaces {
     return { status: 200, body: this.brief(email, found.space) }
   }
 
-  private brief(email: string, { id, name, members }: FakeSpace) {
-    return { id, kind: 'household', name, role: members.find((member) => member.email === email)?.role }
+  private brief(email: string, { id, kind, name, members }: FakeSpace) {
+    return { id, kind, name, role: members.find((member) => member.email === email)?.role }
   }
 
   private full(email: string, space: FakeSpace) {
