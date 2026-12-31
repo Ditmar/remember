@@ -1,6 +1,6 @@
 import { ANSWER_MS, type ChatAction, type ChatMessage, onlyDateIn, type Proposal, type Proposed, type Sent } from '@/domain/chat'
 import type { SendAsUser } from './memories'
-import { list, nullable, oneOf, record, string } from './parse'
+import { list, nullable, oneOf, record, rule, string, withRepeat } from './parse'
 
 /** How many are asked for each time. */
 export const PAGE = 30
@@ -64,8 +64,8 @@ function proposed(value: unknown): Proposed {
     place: nullable(place, string),
     item: nullable(item, string),
     task: nullable(task, (value) => {
-      const { dueAt, hasTime } = record(value)
-      return { dueAt: nullable(dueAt, string), hasTime: hasTime === true }
+      const { dueAt, hasTime, repeat } = record(value)
+      return { dueAt: nullable(dueAt, string), hasTime: hasTime === true, ...withRepeat(repeat, rule) }
     }),
     checklist: list(checklist, string),
   }
@@ -89,8 +89,8 @@ function action(value: unknown): ChatAction {
         id: string(id),
         text: string(text),
         due: nullable(due, (value) => {
-          const { at, hasTime } = record(value)
-          return { at: string(at), hasTime: hasTime === true }
+          const { at, hasTime, repeat } = record(value)
+          return { at: string(at), hasTime: hasTime === true, ...withRepeat(repeat, rule) }
         }),
       }
     }),

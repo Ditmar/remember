@@ -1,5 +1,6 @@
 import type { Fact, Warranty } from '@/domain/facts'
 import type { Memory } from '@/domain/memory'
+import { type Repeat, type Rule, weekdays } from '@/domain/repeat'
 
 /*
  * Checks what arrives from the API, so that a surprise fails here with a clear
@@ -25,6 +26,20 @@ const optional = <T>(value: unknown, parse: (value: unknown) => T): T | null => 
 /** One of those that this version knows. Another one is an error. */
 export const oneOf = <T extends string>(...known: T[]) => (value: unknown): T => known.find((one) => one === value) ?? fail()
 const date = (value: unknown) => (Number.isNaN(Date.parse(string(value))) ? fail() : string(value))
+
+export function rule(value: unknown): Rule {
+  const { days, until } = record(value)
+  return { days: list(days, oneOf(...weekdays)), until: string(until) }
+}
+
+/** An older API, or something that is only once, does not have it. */
+export const withRepeat = <T extends Rule>(value: unknown, parse: (value: unknown) => T): { repeat?: T } =>
+  value == null ? {} : { repeat: parse(value) }
+
+export function repeat(value: unknown): Repeat {
+  const { timeZone, upcoming } = record(value)
+  return { ...rule(value), timeZone: string(timeZone), ...(upcoming !== undefined && { upcoming: list(upcoming, date) }) }
+}
 
 function fact(value: unknown): Fact {
   const { id, kind, value: what, status, source } = record(value)
@@ -52,10 +67,10 @@ export function memory(value: unknown): Memory {
     place: nullable(data.place, string),
     item: nullable(data.item, string),
     task: nullable(data.task, (task) => {
-      const { dueAt, hasTime, completedAt } = record(task)
+      const { dueAt, hasTime, completedAt, repeat: series } = record(task)
       const due = nullable(dueAt, date)
       // An older API does not say it: its dates always have a time.
-      return { dueAt: due, hasTime: due !== null && hasTime !== false, completedAt: nullable(completedAt, date) }
+      return { dueAt: due, hasTime: due !== null && hasTime !== false, completedAt: nullable(completedAt, date), ...withRepeat(series, repeat) }
     }),
     // An older API does not send them.
     photos:

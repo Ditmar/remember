@@ -1,5 +1,7 @@
 import { alertTime, type NoteDate } from './memory'
 import { findMentionedDate } from './mentionedDate'
+import { dateOfDay, type Rule } from './repeat'
+import { endOfDay } from './dates'
 
 /** What someone and the assistant say to each other, as the API returns it. */
 export interface ChatMessage {
@@ -44,7 +46,7 @@ export interface SavedMemory {
   id: string
   text: string
   /** While it is still to be done. */
-  due: NoteDate | null
+  due: (NoteDate & { repeat?: Rule }) | null
 }
 
 export interface ChatButton {
@@ -65,7 +67,7 @@ export interface Proposed {
   person: string | null
   place: string | null
   item: string | null
-  task: { dueAt: string | null; hasTime: boolean } | null
+  task: { dueAt: string | null; hasTime: boolean; repeat?: Rule } | null
   checklist: string[]
 }
 
@@ -80,6 +82,7 @@ export interface Sent {
 /** Whether the phone has something new to warn about. */
 export const hasAlertToCome = (actions: ChatAction[], now: Date): boolean =>
   actions.some(({ memory }) => {
+    if (memory?.due?.repeat && endOfDay(dateOfDay(memory.due.repeat.until)) > now) return true
     const at = memory?.due && alertTime({ dueAt: memory.due.at, hasTime: memory.due.hasTime })
     return Boolean(at && at > now)
   })

@@ -211,6 +211,10 @@ When someone writes "mañana a las 3" or "next friday", the form offers that dat
 - The form only offers dates to come, and only in Spanish and English: other languages offer nothing.
 - **As people type:** "manana", "maniana", "man;ana" (the ñ of an English keyboard) and "pasado maniana" are read the same.
 
+**With the `assistedSave` flag on, an AI fills in the rest.** *Save memory* first asks `POST /v1/memories/context` for the person, place, item, date and time, and whether it is something to do. It only fills in what was left empty, saves, and says what it added with a button to review it. If the API can't read the text in 10 seconds, the memory is saved as it was written. With the flag off, nothing is asked. It is only for new memories (`src/domain/context.ts`).
+
+**With the `series` flag on, a reminder can repeat** on some days of the week, until a day: with *Repeat* under the date, by asking the assistant, or when `assistedSave` reads it in the words. It is one memory whose date is the next one, and *Mark as done* goes on to the one after it. The phone schedules the next 30 that the API sends, up to 60 alerts among all memories, and more each time the app is opened. With the flag off no new ones are offered, and those that exist can still be changed (`src/domain/repeat.ts`).
+
 **The date is kept even if nobody presses anything.** With the `mentionedDates` flag on, `findNoteDate` reads the date when the memory is saved, also a day that has passed ("ayer pagué la luz"), and it is sent as `mentionedDate`. It makes no to-do and no reminder. It is worked out again when the text changes, always from the moment the words were written. If something fails, the memory is saved without it. When in doubt there is no date: "todos los lunes", "en marzo" and "a las 5" have none.
 
 **In the search**, `findAskedDay` finds the day or days of a question: "¿qué tengo que hacer mañana?", "what do I have on Monday?", "¿qué hice ayer?", "esta semana", "el fin de semana".

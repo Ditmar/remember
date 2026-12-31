@@ -1,6 +1,13 @@
+import type { Weekday } from '@/domain/repeat'
 import type { Words } from './en'
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`)
+
+const listed = (names: string[], and: string) => [names.slice(0, -1).join(', '), ...names.slice(-1)].filter(Boolean).join(` ${and} `)
+const weekdays: Record<Weekday, string> = {
+  monday: 'Lunes', tuesday: 'Martes', wednesday: 'Miércoles', thursday: 'Jueves', friday: 'Viernes', saturday: 'Sábado', sunday: 'Domingo',
+}
+const inText = (day: Weekday) => weekdays[day].toLowerCase()
 
 export const es: Words = {
   system: {
@@ -57,6 +64,21 @@ export const es: Words = {
     photo: { remove: (photo) => `Quitar ${photo}` },
   },
   days: { today: 'Hoy', yesterday: 'Ayer', tomorrow: 'Mañana' },
+  repeat: {
+    weekdays,
+    every: 'todos los días',
+    range: (first, last) => `de ${inText(first)} a ${inText(last)}`,
+    on: (days) => `los ${listed(days.map((day) => (['saturday', 'sunday'].includes(day) ? `${inText(day)}s` : inText(day))), 'y')}`,
+    text: (days, until) => `${days}, hasta el ${until}`,
+    repeats: (text) => `Se repite ${text}`,
+    label: 'Se repite',
+    turnOn: 'Repetir',
+    turnOnHelper: 'Los días de la semana que elijas.',
+    days: 'Días en que se repite',
+    until: (day) => `Hasta el ${day}`,
+    changeUntil: 'Último día. Toca para cambiarlo.',
+    off: 'Los recordatorios que se repiten no están disponibles ahora. Desactiva “Repetir” para guardar lo demás.',
+  },
   errors: {
     other: 'Algo salió mal. Inténtalo de nuevo.',
     offline: 'Revisa tu conexión e inténtalo de nuevo.',
@@ -204,6 +226,7 @@ export const es: Words = {
     deleting: 'Borrando…',
     confirm: 'Borrar',
     completed: 'Hecho. Ya no está pendiente.',
+    completedOne: (next) => `Hecho. El siguiente: ${next}.`,
     pendingAgain: 'Está pendiente otra vez.',
     undo: 'Deshacer',
     notChanged: 'No pudimos cambiarlo.',
@@ -247,6 +270,12 @@ export const es: Words = {
     pending: 'Marcar como pendiente',
     pendingHelper: 'Actívalo para algo que tienes que hacer. Puedes agregar una fecha.',
     details: 'Detalles opcionales',
+    assisted: {
+      notice: 'Al guardar, una IA lee tu texto y completa lo que dejes vacío: persona, lugar, objeto y fecha. Puede equivocarse: revisa lo importante.',
+      saved: (added) => `Recuerdo guardado con: ${added}`,
+      pending: 'pendiente',
+      review: 'Revisar',
+    },
     suggestion: {
       label: (when) => `Agregar la fecha: ${when}`,
       accessibilityLabel: (words, when) =>

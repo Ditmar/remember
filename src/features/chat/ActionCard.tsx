@@ -3,6 +3,7 @@ import { View } from 'react-native'
 import { Button, makeStyles, Notice, SettingRow, SuggestionCard, Text } from '@/design-system'
 import type { ChatAction, ChatButton, Proposed, SavedMemory } from '@/domain/chat'
 import { useTexts } from '@/ui/ServicesProvider'
+import { useRepeatText } from '@/ui/useRepeatText'
 import { ReminderHint } from '../reminders/ReminderHint'
 import { useRemindersStatus } from '../reminders/useRemindersStatus'
 import { useAction } from '../spaces/useAction'
@@ -62,11 +63,12 @@ export function ActionCard({ action: { id, status, proposal, memory, buttons, ex
 /** What was saved, as it is now and, if the phone will not warn about it, why. */
 function Saved({ memory: { id, text, due }, now, onOpen }: { memory: SavedMemory; now: Date; onOpen: (memoryId: string) => void }) {
   const { chat: t, dates } = useTexts()
+  const repeatText = useRepeatText()
   const status = useRemindersStatus()
   const at = due && new Date(due.at)
   return (
     <>
-      <SettingRow icon="check" title={text} helper={at ? `${t.done} · ${dates.formatDue(at, now, due.hasTime)}` : t.done} onPress={() => onOpen(id)} />
+      <SettingRow icon="check" title={text} helper={[t.done, at && dates.formatDue(at, now, due.hasTime), due?.repeat && repeatText(due.repeat, now)].filter(Boolean).join(' · ')} onPress={() => onOpen(id)} />
       {at && at > now && status !== 'on' && <ReminderHint due={{ dueAt: due.at, hasTime: due.hasTime }} now={now} />}
     </>
   )
@@ -75,10 +77,12 @@ function Saved({ memory: { id, text, due }, now, onOpen }: { memory: SavedMemory
 /** All that would be saved, so that nothing is accepted without having been seen. */
 function Content({ title, content: { text, person, place, item, task, checklist }, now }: { title: string | null; content: Proposed; now: Date }) {
   const styles = useStyles()
-  const { chat: t, system, dates } = useTexts()
+  const { chat: t, repeat, system, dates } = useTexts()
+  const repeatText = useRepeatText()
   const { detail } = system
   const details = [
     [t.when, task && (task.dueAt ? dates.formatDue(new Date(task.dueAt), now, task.hasTime) : t.noDate)],
+    [repeat.label, task?.repeat && repeatText(task.repeat, now)],
     [detail.person, person],
     [detail.place, place],
     [detail.item, item],

@@ -1,7 +1,7 @@
-import { alertTime, type Memory } from '@/domain/memory'
+import type { Memory } from '@/domain/memory'
 import type { KeptData } from '@/session/session'
 import type { Storage } from '@/storage/storage'
-import { type Alert, type AlertWords, alertsFor, type ArrivedAlert, type Permission, type Phone } from './alerts'
+import { type Alert, type AlertWords, alertsFor, type ArrivedAlert, isStillDue, memoryIdOf, type Permission, type Phone } from './alerts'
 
 const KEY = 'recuerda.reminders'
 
@@ -105,7 +105,7 @@ export class Reminders implements KeptData {
   /** Tells which memory to show. Those of another account are ignored. */
   onOpened(listener: (id: string) => void): () => void {
     return this.phone.onOpened(({ id, owner }) => {
-      if (owner === this.owner) listener(id)
+      if (owner === this.owner) listener(memoryIdOf(id))
     })
   }
 
@@ -166,14 +166,10 @@ export class Reminders implements KeptData {
   /** Takes away the ones that arrived and no longer matter: done, deleted, changed or of another account. */
   private async tidy(): Promise<void> {
     if (this.changed || this.owner === null || this.getStatus() === 'unsupported') return
-    const soon = Date.now() + 60_000
-    // By when it warns: one without a time arrives long before its day ends.
-    const due = this.memories?.filter(({ task }) => {
-      const at = task && !task.completedAt ? alertTime(task) : null
-      return at && at.getTime() <= soon
-    })
+    const soon = new Date(Date.now() + 60_000)
+    const { memories } = this
     const matters = ({ id, owner, isSent }: ArrivedAlert) =>
-      owner === this.owner && (isSent || !due || due.some((memory) => memory.id === id))
+      owner === this.owner && (isSent || !memories || memories.some((memory) => isStillDue(memory, id, soon)))
     for (const alert of await this.phone.arrived()) {
       if (!matters(alert)) await this.phone.dismiss(alert.id)
     }

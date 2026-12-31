@@ -11,6 +11,7 @@ import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
 import { useInOrder } from '@/ui/useInOrder'
 import { useNow } from '@/ui/useNow'
+import { useRepeatText } from '@/ui/useRepeatText'
 import { useRemindersStatus } from '../reminders/useRemindersStatus'
 import { AboutCustomer } from '../company/AboutCustomer'
 import { DocumentList } from '../house/DocumentList'
@@ -107,9 +108,11 @@ function Details({ memory }: { memory: Memory }) {
 function TaskNotice({ task, isShared }: { task: NonNullable<Memory['task']>; isShared: boolean }) {
   const now = useNow()
   const status = useRemindersStatus()
-  const { memory: t, reminders, dates } = useTexts()
+  const { memory: t, reminders, repeat, dates } = useTexts()
+  const repeatText = useRepeatText()
   const when = (date: string) => `${dates.formatLongDay(new Date(date))} · ${dates.formatTime(new Date(date))}`
-  const due = !task.dueAt ? t.noDate : task.hasTime ? when(task.dueAt) : dates.formatLongDay(new Date(task.dueAt))
+  const next = !task.dueAt ? t.noDate : task.hasTime ? when(task.dueAt) : dates.formatLongDay(new Date(task.dueAt))
+  const due = task.repeat ? `${next}\n${repeat.repeats(repeatText(task.repeat, now))}` : next
   // Without a time, nothing else says when the phone will warn.
   const alert = task.hasTime ? null : alertTime(task)
   const hints = reminders.dayHints

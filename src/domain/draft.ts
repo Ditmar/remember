@@ -1,7 +1,8 @@
 import { type ChecklistEntry, entriesOf, MAX_ITEM_TEXT, MAX_ITEMS } from './checklist'
 import { endOfDay, withDay } from './dates'
 import type { MemoryDocument } from './facts'
-import { type DetailName, detailNames, type Due, type Memory, type MemoryContent, placementOf } from './memory'
+import { type DetailName, detailNames, type Due, type Memory, type MemoryContent, type NoteDate, placementOf } from './memory'
+import { type Repeat, ruleOf } from './repeat'
 import { type Audience, EVERYONE, isSamePlacement, type Placement } from './space'
 
 /** Instead of the space, when nobody can tell where it goes: the person says it. */
@@ -21,6 +22,10 @@ export interface Draft {
   dueAt: string | null
   /** Whether the date has a time. True until there is one, because that is how it starts. */
   hasTime: boolean
+  /** It is done again on some days, from that date on. */
+  repeat?: Repeat | null | undefined
+  /** The day that the words are about, as the API read them. It goes with those words only. */
+  mentionedDate?: NoteDate | null | undefined
   /** Those without words are not saved. */
   checklist: ChecklistEntry[]
   /** The saved ones and the new ones, in order. */
@@ -114,7 +119,7 @@ const draftDocument = ({ id, name }: MemoryDocument): DraftDocument => ({ id, na
 
 /** What a draft holds for a date. */
 export const dueOf = (task: Due | null): Due =>
-  task?.dueAt ? { dueAt: task.dueAt, hasTime: task.hasTime } : { dueAt: null, hasTime: true }
+  task?.dueAt ? { dueAt: task.dueAt, hasTime: task.hasTime, repeat: task.repeat ? ruleOf(task.repeat) : undefined } : { dueAt: null, hasTime: true, repeat: undefined }
 
 /** The date on another day. The first time it gets a time that has not passed; without a time, it lasts the whole day. */
 export function moveDue({ dueAt, hasTime }: Due, day: Date, now: Date): Due {
@@ -127,12 +132,13 @@ export function moveDue({ dueAt, hasTime }: Due, day: Date, now: Date): Due {
  * ones are only `offered` while their flag is on; what is already there can
  * always be seen, changed and removed.
  */
-export function abilitiesOf({ original, checklist, dueAt, hasTime }: Draft, offered: boolean) {
+export function abilitiesOf({ original, checklist, dueAt, hasTime, repeat }: Draft, offered: boolean, offersSeries = false) {
   const known = original === null || original.checklist !== null
   const isDay = (due: Due | null | undefined) => Boolean(due?.dueAt && !due.hasTime)
   return {
     checklist: known && (offered || checklist.length > 0 || Boolean(original?.checklist?.length)),
     dayOnly: known && (offered || isDay({ dueAt, hasTime }) || isDay(original?.task)),
+    repeat: offersSeries || Boolean(repeat || original?.task?.repeat),
   }
 }
 
@@ -202,7 +208,7 @@ export function contentOfDraft(draft: Draft): MemoryContent {
     person: detail(draft.person),
     place: detail(draft.place),
     item: detail(draft.item),
-    task: draft.pending ? { dueAt: draft.dueAt, hasTime: draft.dueAt !== null && draft.hasTime } : null,
+    task: draft.pending ? { dueAt: draft.dueAt, hasTime: draft.dueAt !== null && draft.hasTime, ...(draft.dueAt && draft.repeat && { repeat: ruleOf(draft.repeat) }) } : null,
     checklist: draft.checklist
       .map(({ id, text, completed }) => ({ id, text: text.trim(), completed }))
       .filter(({ text }) => text !== ''),

@@ -25,7 +25,7 @@ export function useDraft(key: DraftKey, start: () => Draft) {
       replace({
         ...draft,
         ...changes,
-        ...(changes.text !== undefined && changes.text !== draft.text && { writtenAt: new Date().toISOString() }),
+        ...(changes.text !== undefined && changes.text !== draft.text && { writtenAt: new Date().toISOString(), mentionedDate: null }),
       }),
     discard() {
       drafts.remove(key)

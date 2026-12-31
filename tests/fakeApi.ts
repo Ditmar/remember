@@ -1,5 +1,7 @@
 import type { ChecklistEntry, ChecklistItem } from '@/domain/checklist'
+import { addDays } from '@/domain/dates'
 import type { Memory, Shared } from '@/domain/memory'
+import { dayOf, type Repeat, weekdayOf } from '@/domain/repeat'
 import { FakeChat } from './fakeChat'
 import { type FakeSpace, FakeSpaces, userId } from './fakeSpaces'
 
@@ -30,6 +32,17 @@ const error = (status: number, code: string, message: string, fields?: Record<st
 const withTime = (task: FakeTask | null): Memory['task'] =>
   task && { ...task, hasTime: task.dueAt !== null && task.hasTime !== false }
 
+/** The next ones after an instant, by the clocks of this computer. */
+function upcoming({ dueAt, repeat }: Memory['task'] & object, after: number): string[] {
+  const found: string[] = []
+  for (let day = new Date(dueAt!); repeat && dayOf(day) <= repeat.until && found.length < 30; day = addDays(day, 1)) {
+    const first = new Date(dueAt!)
+    day.setHours(first.getHours(), first.getMinutes(), first.getSeconds(), first.getMilliseconds())
+    if (day.getTime() > after && repeat.days.includes(weekdayOf(day))) found.push(day.toISOString())
+  }
+  return found
+}
+
 /** An API in memory that follows the rules of the real one, in place of `fetch`. */
 export class FakeApi {
   readonly calls: Call[] = []
@@ -42,6 +55,8 @@ export class FakeApi {
   readonly flags: Record<string, boolean> = { emailVerification: true, photos: true }
   /** What comes with the answer to a new memory, whatever the flag says. */
   suggestions: unknown = undefined
+  /** What `POST /memories/context` reads in a text. */
+  context: (text: string) => object | null = () => null
   /** False for an API from before lists and dates without a time: it does not send them, and refuses them. */
   knowsLists = true
   /** False for an API from before the dates that memories mention: it neither sends nor accepts them, nor finds by them. */
@@ -59,6 +74,8 @@ export class FakeApi {
   /** The request arrives, but its answer gets lost. */
   loseNextAnswer = false
   private count = 0
+  /** Of each series, the date of the one that was done last. */
+  private readonly lastDone = new Map<string, string>()
   private readonly codes = new Map<string, string>()
   /** The time of its next change. */
   clock = Date.parse('2026-11-09T12:00:00.000Z')
@@ -256,7 +273,8 @@ export class FakeApi {
     const mine = [...this.memories.values()]
       .filter((memory) => this.sees(owner, memory) && (memory.shared?.spaceId ?? null) === space)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    const present = ({ owner: _, checklist, task, mentionedDate, ...others }: FakeMemory) => {
+    const present = ({ owner: _, checklist, task: saved, mentionedDate, ...others }: FakeMemory) => {
+      const task = saved?.repeat ? { ...saved, repeat: { ...saved.repeat, upcoming: saved.completedAt ? [] : upcoming(saved, Date.now()) } } : saved
       const memory = { ...others, ...(this.knowsDates && { mentionedDate }) }
       if (this.knowsLists) return { ...memory, task, checklist, indexed: true }
       return { ...memory, task: task && { dueAt: task.dueAt, completedAt: task.completedAt }, indexed: true }
@@ -268,6 +286,10 @@ export class FakeApi {
     }
     if (!this.knowsDates && 'mentionedDate' in body) {
       return error(400, 'invalid_input', 'Check the information.', { '': 'Unrecognized key' })
+    }
+    const sentRepeat = sentTask?.repeat as Repeat | null | undefined
+    if (sentRepeat && !this.flags.series && !this.memories.get(path.split('/')[2] ?? '')?.task?.repeat) {
+      return error(403, 'feature_off', 'Reminders that repeat are not available right now.')
     }
     const listOf = (current: ChecklistItem[]) =>
       sentList?.map(({ id, text, completed }) => ({
@@ -318,6 +340,9 @@ export class FakeApi {
       })
       return { status: 200, body: { mode: this.searchMode, results } }
     }
+    if (method === 'POST' && path === '/memories/context') {
+      return this.flags.assistedSave ? { status: 200, body: { context: this.context(body.text as string) } } : error(403, 'feature_off', 'This is not available right now.')
+    }
     if (method === 'POST' && path === '/memories') {
       const existing = this.memories.get(body.id as string)
       // As the real one: nothing for words that are not the saved ones.
@@ -333,7 +358,7 @@ export class FakeApi {
         ...(content as Partial<Memory>),
         shared,
         text: body.text as string,
-        task: sentTask ? { dueAt: sentTask.dueAt ?? null, hasTime: sentTask.hasTime ?? true, completedAt: null } : null,
+        task: sentTask ? { dueAt: sentTask.dueAt ?? null, hasTime: sentTask.hasTime ?? true, completedAt: null, ...(sentRepeat && { repeat: sentRepeat }) } : null,
         checklist: listOf([]) ?? [],
       })
       return { status: 201, body: answer(memory) }
@@ -363,7 +388,7 @@ export class FakeApi {
       if (updatedAt !== memory.updatedAt) return error(409, 'conflict', 'This memory changed on another device.')
       const dueAt = sentTask?.dueAt ?? null
       const kept = dueAt === memory.task?.dueAt ? memory.task?.hasTime : true
-      const task = sentTask && withTime({ dueAt, hasTime: sentTask.hasTime ?? kept ?? true, completedAt: memory.task?.completedAt ?? null })
+      const task = sentTask && withTime({ dueAt, hasTime: sentTask.hasTime ?? kept ?? true, completedAt: memory.task?.completedAt ?? null, ...(dueAt && (sentRepeat ?? (sentRepeat === undefined && memory.task?.repeat)) && { repeat: sentRepeat ?? memory.task!.repeat }) })
       const checklist = listOf(memory.checklist)
       // As the real one: the date of other words is forgotten.
       const isRewritten = changes.text !== undefined && changes.text !== memory.text
@@ -379,8 +404,16 @@ export class FakeApi {
         this.edit(id, { checklist: memory.checklist.map((each) => (each === item ? { ...each, completedAt } : each)) })
       }
     }
-    if (action === 'complete' && memory.task) this.edit(id, { task: { ...memory.task, completedAt: this.now() } })
-    if (action === 'reopen' && memory.task) this.edit(id, { task: { ...memory.task, completedAt: null } })
+    if (action === 'complete' && memory.task?.repeat) {
+      const { dueAt } = memory.task
+      if (body.dueAt && body.dueAt !== dueAt) return { status: 200, body: present(memory) }
+      const next = upcoming(memory.task, Math.max(Date.now(), Date.parse(dueAt!)))[0]
+      if (next) {
+        this.edit(id, { task: { ...memory.task, dueAt: next } })
+        this.lastDone.set(id, dueAt!)
+      } else this.edit(id, { task: { ...memory.task, completedAt: this.now() } })
+    } else if (action === 'complete' && memory.task) this.edit(id, { task: { ...memory.task, completedAt: this.now() } })
+    if (action === 'reopen' && memory.task) this.edit(id, { task: { ...memory.task, completedAt: null, dueAt: this.lastDone.get(id) ?? memory.task.dueAt } })
     return { status: 200, body: present(this.memories.get(id) as FakeMemory) }
   }
 }

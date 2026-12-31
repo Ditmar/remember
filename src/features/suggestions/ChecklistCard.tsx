@@ -40,7 +40,7 @@ export function ChecklistCard({ suggestion, memory, onDone }: ChecklistCardProps
   const onScreen = useOnScreen()
   /** The latest version that is known. What the card shows goes on top of it. */
   const [base, setBase] = useState(memory)
-  const [list, setList] = useState<Pick<Draft, 'checklist' | 'dueAt' | 'hasTime'>>(() => ({
+  const [list, setList] = useState<Pick<Draft, 'checklist' | 'dueAt' | 'hasTime' | 'repeat'>>(() => ({
     checklist: suggestion.items.map(({ id, text }) => ({ id, text, completed: false })),
     ...firstDue(memory, language.code()),
   }))

@@ -76,6 +76,7 @@ export function createServices(baseUrl: string) {
       language.code,
       () => (flags.isOn('suggestions') ? { region: getLocales()[0]?.regionCode ?? null } : null),
       () => flags.isOn('mentionedDates'),
+      () => getCalendars()[0]?.timeZone ?? 'UTC',
     ),
     theme: {
       async get(): Promise<ThemePreference> {
