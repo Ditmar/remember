@@ -1,5 +1,6 @@
 import type { ChecklistEntry, ChecklistItem } from '@/domain/checklist'
 import type { Memory, Shared } from '@/domain/memory'
+import { FakeChat } from './fakeChat'
 import { type FakeSpace, FakeSpaces, userId } from './fakeSpaces'
 
 interface Call {
@@ -48,6 +49,7 @@ export class FakeApi {
   /** The phones that it can warn, by whose they are. */
   readonly devices = new Map<string, Call['body']>()
   readonly spaces = new FakeSpaces()
+  readonly chat = new FakeChat(() => this.now())
   /** What `GET /loans` answers. */
   loans: { open: unknown[]; questions: unknown[] } = { open: [], questions: [] }
   /** Emails that someone proved to own. */
@@ -189,6 +191,11 @@ export class FakeApi {
       return { status: 204 }
     }
     if (/^\/(spaces|invitations)/.test(path)) return this.spaces.answer(owner, this.verified.has(owner), method, path, body)
+    if (path.startsWith('/chat/')) {
+      const space = (method === 'POST' ? body.spaceId : new URLSearchParams(path.split('?')[1]).get('spaceId')) as string | undefined
+      if (space && !this.spaces.of(owner, space)) return error(404, 'not_found', "We couldn't find that space.")
+      return this.flags.agent ? this.chat.answer(`${owner} ${space ?? ''}`, method, path, body) : error(403, 'feature_off', 'This is not available right now.')
+    }
     if (path.startsWith('/loans')) return { status: 200, body: this.loans }
     return this.answerMemories(owner, method, path, body, file)
   }

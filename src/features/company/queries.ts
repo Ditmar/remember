@@ -50,6 +50,10 @@ export function useOrderIn(customerId: string | undefined, messageId: string | u
   const { companies } = useServices()
   return useCompanyQuery(['order', messageId], (space, signal) => companies.orderIn(space, customerId!, messageId!, signal), customerId !== undefined && messageId !== undefined)
 }
+export function useSimulation(customerId: string | undefined) {
+  const { simulator } = useServices()
+  return useCompanyQuery(['simulator', customerId], (space, signal) => simulator.see(space, customerId!, signal), customerId !== undefined)
+}
 export function useDeals(filter: { customerId?: string; statuses?: readonly DealStatus[] }) {
   const { companies } = useServices()
   return useCompanyQuery(['deals', filter], (space, signal) => companies.deals(space, filter, signal))

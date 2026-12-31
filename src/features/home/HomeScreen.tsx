@@ -1,11 +1,11 @@
 import { useIsFocused, useRouter } from 'expo-router'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
-import { AppHeader, Button, EmptyState, ErrorState, makeStyles, Skeleton, Text } from '@/design-system'
+import { AppHeader, Button, EmptyState, ErrorState, makeStyles, SettingRow, Skeleton, Text } from '@/design-system'
 import { explain } from '@/domain/errors'
 import { dueGroup } from '@/domain/lists'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices, useTexts } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { useMemoryList } from '../memories/queries'
 import { SavedCard } from '../memories/SavedCard'
@@ -24,7 +24,8 @@ export function HomeScreen() {
   const router = useRouter()
   const now = useNow()
   const { drafts } = useServices()
-  const { home: t, errors } = useTexts()
+  const { home: t, chat, errors } = useTexts()
+  const talks = useFlag('agent')
   const { space } = useCurrentSpace()
   const recent = useMemoryList('all')
   const pending = useMemoryList('pending')
@@ -108,6 +109,7 @@ export function HomeScreen() {
     <AppScreen tab="home" header={<AppHeader variant="home" onOpenSettings={() => router.push('/settings')} />}>
       <InvitationNotice />
       <SpaceBar />
+      {talks && <SettingRow icon="chat" title={chat.home} helper={chat.homeHint} onPress={() => router.push('/chat')} />}
       {content}
       {space?.kind === 'organization' ? <CompanyLinks space={space} /> : <HouseLinks space={space} />}
     </AppScreen>

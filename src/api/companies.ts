@@ -159,7 +159,7 @@ function customer(value: unknown): Customer {
 
 function message(value: unknown): CustomerMessage {
   const data = record(value)
-  return { id: string(data.id), fromCustomer: data.fromCustomer === true, text: string(data.text), at: string(data.at), recordedBy: text(data.recordedBy) }
+  return { id: string(data.id), fromCustomer: data.fromCustomer === true, text: string(data.text), at: string(data.at), recordedBy: text(data.recordedBy), isSimulated: data.channel === 'simulator' }
 }
 
 function order(value: unknown): Order {

@@ -111,6 +111,15 @@ async function changeDated(client: QueryClient, change: (memories: Memory[]) => 
   void client.invalidateQueries({ queryKey: keys.dated })
 }
 
+/** After a change that was made elsewhere, such as by the assistant: also what the phone has to warn about. */
+export async function refreshMemories(client: QueryClient): Promise<void> {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: keys.dated }),
+    client.invalidateQueries({ queryKey: ['memory'] }),
+    refreshLists(client),
+  ])
+}
+
 async function refreshLists(client: QueryClient): Promise<void> {
   await Promise.all([
     client.invalidateQueries({ queryKey: keys.lists }),

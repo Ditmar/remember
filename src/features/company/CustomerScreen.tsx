@@ -2,10 +2,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import * as Crypto from 'expo-crypto'
 import { useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
-import { Button, ChoiceChips, Notice, Text, TextArea } from '@/design-system'
+import { Button, ChoiceChips, Notice, SettingRow, Text, TextArea } from '@/design-system'
 import type { Customer, CustomerMessage, Order } from '@/domain/company'
 import { Loaded } from '@/ui/Loaded'
-import { useServices, useTexts } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
 import { useNow } from '@/ui/useNow'
 import { TaskCard } from '../memories/TaskCard'
 import { useCurrentSpace } from '../spaces/queries'
@@ -23,6 +23,7 @@ export function CustomerScreen({ id }: { id: string }) {
   const { company: t } = useTexts()
   const query = useCustomer(id)
   const canSell = useCompany().data?.can.includes('sell') ?? false
+  const tries = useFlag('companySimulator')
   return (
     <CompanyScreen title={query.data?.name ?? t.links.customers} parent="/company/customers">
       <Loaded
@@ -36,6 +37,7 @@ export function CustomerScreen({ id }: { id: string }) {
             <Orders customerId={id} canSell={canSell} />
             <Commitments customerId={id} />
             <Title>{t.talk.title}</Title>
+            {tries && <SettingRow icon="chat" title={t.simulator.open} helper={t.simulator.testHelp} onPress={() => router.push({ pathname: '/company/customer/[id]/simulator', params: { id } })} />}
             {canSell && <Record customerId={id} />}
             <Messages customerId={id} canSell={canSell} />
           </>
@@ -188,9 +190,9 @@ function Messages({ customerId, canSell }: { customerId: string; canSell: boolea
   )
 }
 
-function Message({ message: { id, fromCustomer, text, at, recordedBy }, customerId, canSell }: { message: CustomerMessage; customerId: string; canSell: boolean }) {
+function Message({ message: { id, fromCustomer, text, at, recordedBy, isSimulated }, customerId, canSell }: { message: CustomerMessage; customerId: string; canSell: boolean }) {
   const router = useRouter()
-  const { talk: t } = useTexts().company
+  const { talk: t, simulator } = useTexts().company
   const { time, person } = useCompanyTexts()
   const by = recordedBy ? person(recordedBy) : t.someone
   return (
@@ -198,7 +200,7 @@ function Message({ message: { id, fromCustomer, text, at, recordedBy }, customer
       <Text variant="auxiliaryStrong">{fromCustomer ? t.customer : t.us}</Text>
       <Text selectable>{text}</Text>
       <Text variant="auxiliary" color="muted">
-        {[time(at), by && t.by(by)].filter(Boolean).join(' · ')}
+        {[time(at), isSimulated ? simulator.mark : by && t.by(by)].filter(Boolean).join(' · ')}
       </Text>
       {fromCustomer && canSell && (
         <Button variant="text" label={t.read} onPress={() => router.push({ pathname: '/company/deal/new', params: { customer: customerId, message: id } })} />

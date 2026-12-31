@@ -29,7 +29,7 @@ async function work(role: Role = 'owner', words = en) {
   await choose('Kantuta')
   await button(words.company.links.customers)
 }
-const see = async (...links: string[]) => {
+const see = async (...links: (string | RegExp)[]) => {
   for (const link of links) await press(link)
 }
 
@@ -324,5 +324,70 @@ describe('companies', () => {
     await press(es.company.talk.makeOrder)
     await press(es.company.form.save)
     expect(await screen.findByText(es.company.deals.history)).toBeOnTheScreen()
+  })
+})
+
+describe('the simulator', () => {
+  const s = t.simulator
+  const talk = async () => {
+    api.flags.companySimulator = true
+    store().addCustomer('Carlos', ANA)
+    store().order = read
+    await work()
+    await see(new RegExp(t.links.customers), /^Carlos/, s.open)
+    await screen.findByText(s.none)
+  }
+
+  it('is not offered while it is off', async () => {
+    store().addCustomer('Carlos', ANA)
+    await work()
+    await see(new RegExp(t.links.customers), /^Carlos/)
+    await screen.findByText(t.talk.title)
+    expect(screen.queryByRole('button', { name: s.open })).toBeNull()
+  })
+
+  it('shows both sides: what is asked, the order, what is proposed and what the customer presses', async () => {
+    await talk()
+    expect(screen.getByText(s.test)).toBeOnTheScreen()
+    await write(s.asCustomer, ORDER)
+    await press(s.write)
+    expect(await screen.findByText(ORDER)).toBeOnTheScreen()
+    await choose(s.sides.company)
+    expect(await screen.findByText(t.talk.order)).toBeOnTheScreen()
+    await press(s.propose)
+    expect(await screen.findByDisplayValue('Is it right?')).toBeOnTheScreen()
+    // It is only a proposal: nothing is sent until the person does it.
+    expect(sent('POST', /simulator\/replies$/)).toEqual([])
+    await write(s.asCompany, ' Thanks')
+    await press(s.answer)
+    expect(await screen.findByText(new RegExp(s.delivery.sent))).toBeOnTheScreen()
+    expect(sent('POST', /simulator\/replies$/)).toEqual([{ id: expect.any(String), text: 'Is it right? Thanks', buttons: ['Yes, it is right', 'I want to change it'] }])
+    await choose(s.sides.customer)
+    await press(s.read)
+    expect(await screen.findByText(new RegExp(s.delivery.read))).toBeOnTheScreen()
+    await press('Yes, it is right')
+    await waitFor(() => expect(sent('POST', /simulator\/received$/)).toHaveLength(2))
+    // A person still has to confirm the sale.
+    expect(api.callsTo('POST', /\/deals/)).toEqual([])
+    // Among what was really said, it is told apart.
+    await press('Back')
+    expect((await screen.findAllByText(new RegExp(s.mark))).length).toBe(3)
+  })
+
+  it('keeps a repeated message once, and does not answer a late one', async () => {
+    await talk()
+    await write(s.asCustomer, 'Hello')
+    await choose(s.delays.day)
+    await press(s.write)
+    await screen.findByText('Hello')
+    await press(s.repeat)
+    expect(await screen.findByText(s.repeated)).toBeOnTheScreen()
+    expect(screen.getAllByText('Hello')).toHaveLength(1)
+    await choose(s.sides.company)
+    expect(await screen.findByText(s.closed)).toBeOnTheScreen()
+    expect(await button(s.answer)).toBeDisabled()
+    await press(s.clear.open)
+    await press(s.clear.confirm)
+    expect(await screen.findByText(s.none)).toBeOnTheScreen()
   })
 })
