@@ -13,6 +13,7 @@ interface Answer {
 type Body = Record<string, any>
 
 const error = (status: number, code: string, message: string, fields?: Record<string, string>): Answer => ({ status, body: { error: { code, message, ...(fields && { fields }) } } })
+const ok = (value: unknown): Answer => ({ status: 200, body: value })
 const missing = error(404, 'not_found', "We couldn't find that.")
 const changed = error(409, 'conflict', 'It changed on another device. Open it again.')
 
@@ -35,6 +36,7 @@ export class FakeCompanies {
   report: unknown = null
   /** What is read in any message of a customer. */
   order: Order | null = null
+  proposal = { text: 'Is it right?', buttons: ['Yes, it is right', 'I want to change it'] }
   private count = 0
   private clock = Date.parse('2026-12-28T12:00:00.000Z')
 
@@ -47,6 +49,31 @@ export class FakeCompanies {
     const id = this.id()
     this.messages.set(id, { id, customerId, fromCustomer, text, at: this.now(), channel: 'manual', recordedBy: null })
     return id
+  }
+  /** The conversations that are only to try, with the window of 24 hours. */
+  private simulate(customerId: string, method: string, what: string | undefined, body: Body): Answer {
+    const said = [...this.messages.values()].filter((one) => one.customerId === customerId && one.channel === 'simulator').sort((a, b) => String(a.at).localeCompare(String(b.at)))
+    const last = said.findLast(({ fromCustomer }) => fromCustomer)
+    const openUntil = last ? new Date(Date.parse(String(last.at)) + 24 * 3_600_000).toISOString() : null
+    const keep = (more: Body) => {
+      const message = { customerId, channel: 'simulator', recordedBy: null, delivery: null, buttons: [], at: new Date().toISOString(), ...body, ...more } as Body & { customerId: string }
+      this.messages.set(body.id, message)
+      return message
+    }
+    if (method === 'DELETE') {
+      for (const { id } of said) this.messages.delete(String(id))
+      return { status: 204 }
+    }
+    if (what === 'received') {
+      const known = this.messages.get(body.id)
+      return ok({ message: known ?? keep({ fromCustomer: true }), isRepeated: known !== undefined, order: this.order })
+    }
+    if (what === 'replies') {
+      return !openUntil || Date.parse(openUntil) <= Date.now() ? error(410, 'expired', 'More than 24 hours have passed.') : ok(keep({ fromCustomer: false, delivery: 'sent' }))
+    }
+    if (what === 'deliveries') return ok(Object.assign(this.messages.get(body.messageId)!, { delivery: body.delivery }))
+    if (what === 'proposal') return ok({ ...this.proposal, madeBy: 'rules' })
+    return ok({ items: said, openUntil, limits: { windowHours: 24, text: 4096, textWithButtons: 1024, buttons: 3, buttonText: 20 } })
   }
   addProduct(name: string, unitPrice: string | null, more: Body = {}): string {
     const id = this.id()
@@ -66,7 +93,6 @@ export class FakeCompanies {
     const query = new URLSearchParams(search)
     const can = role === 'owner' || role === 'admin' ? companyPermissions : (this.permissions[role] ?? [])
     const sees = (customerId: string) => can.includes('see_all') || this.customers.get(customerId)?.responsibleId === `user-${email}`
-    const ok = (value: unknown): Answer => ({ status: 200, body: value })
     const need = (permission: CompanyPermission) => (can.includes(permission) ? null : error(403, 'forbidden', "You can't do that in this company."))
     const by = `user-${email}`
 
@@ -101,6 +127,7 @@ export class FakeCompanies {
           return need('sell') ?? this.put(this.customers, id, { createdAt: this.now(), lastMessageAt: null, responsibleId: customer?.responsibleId ?? by, ...body })
         }
         if (!customer || !sees(id)) return missing
+        if (inner === 'simulator') return this.simulate(id, method, innerId, body)
         if (method === 'DELETE') {
           const refused = need('delete')
           if (!refused) this.customers.delete(id)

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { useWords } from '../../locale/LocaleProvider'
 import { makeStyles } from '../../theme/ThemeProvider'
@@ -7,7 +8,8 @@ import { Text } from '../Text/Text'
 export type AppHeaderProps =
   | { variant: 'home'; onOpenSettings: () => void }
   | { variant: 'title'; title: string }
-  | { variant: 'back'; title: string; onBack: () => void }
+  /** `action`: a button at the end. */
+  | { variant: 'back'; title: string; onBack: () => void; action?: ReactNode }
 
 export function AppHeader(props: AppHeaderProps) {
   const styles = useStyles()
@@ -27,6 +29,7 @@ export function AppHeader(props: AppHeaderProps) {
           {props.title}
         </Text>
       )}
+      {props.variant === 'back' && props.action}
     </View>
   )
 }

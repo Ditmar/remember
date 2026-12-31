@@ -123,6 +123,7 @@ function Navigation() {
           <Stack.Screen name="memory/new" />
           <Stack.Screen name="memory/[id]/index" />
           <Stack.Screen name="memory/[id]/edit" />
+          <Stack.Screen name="chat" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="households" />
           <Stack.Screen name="household/[id]" />
@@ -133,6 +134,7 @@ function Navigation() {
           <Stack.Screen name="company/customers" />
           <Stack.Screen name="company/customer/[id]/index" />
           <Stack.Screen name="company/customer/[id]/edit" />
+          <Stack.Screen name="company/customer/[id]/simulator" />
           <Stack.Screen name="company/customer/new" />
           <Stack.Screen name="company/deals" />
           <Stack.Screen name="company/deal/[id]/index" />

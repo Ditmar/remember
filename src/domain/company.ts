@@ -55,6 +55,27 @@ export interface CustomerMessage {
   text: string
   at: string
   recordedBy: string | null
+  /** It was only to try: nobody said it. */
+  isSimulated: boolean
+}
+
+/** One of a conversation that is only to try. */
+export interface SimulatedMessage extends Omit<CustomerMessage, 'recordedBy' | 'isSimulated'> {
+  /** How far one of the company got. */
+  delivery: 'sent' | 'delivered' | 'read' | 'failed' | null
+  /** What the customer can press. */
+  buttons: string[]
+}
+export interface Simulation {
+  /** The oldest first. */
+  messages: SimulatedMessage[]
+  /** Null if the customer never wrote. */
+  openUntil: string | null
+  limits: { text: number; textWithButtons: number }
+}
+export interface ProposedReply {
+  text: string
+  buttons: string[]
 }
 
 export const dealStatuses = ['request', 'quoted', 'agreed', 'delivered', 'lost'] as const

@@ -1,6 +1,7 @@
 import { getCalendars, getLocales } from 'expo-localization'
 import type { ThemePreference } from '@/design-system'
 import { AccountApi } from './api/account'
+import { ChatApi } from './api/chat'
 import { createHttp } from './api/http'
 import { CompaniesApi } from './api/companies'
 import { MemoriesApi } from './api/memories'
@@ -11,6 +12,7 @@ import { photos } from './photos/photos'
 import { phone } from './reminders/phone'
 import { Reminders } from './reminders/reminders'
 import { ServerAlerts } from './reminders/serverAlerts'
+import { SimulatorApi } from './api/simulator'
 import { SpacesApi } from './api/spaces'
 import { documents } from './files/documents'
 import { CurrentSpace } from './spaces/currentSpace'
@@ -66,6 +68,8 @@ export function createServices(baseUrl: string) {
     currentSpace,
     spaces: new SpacesApi(session.send),
     companies: new CompaniesApi(session.send),
+    simulator: new SimulatorApi(session.send),
+    chat: new ChatApi(session.send, { app: language.appLanguage, written: language.code, timeZone: () => getCalendars()[0]?.timeZone ?? 'UTC' }),
     contacts,
     memories: new MemoriesApi(
       session.send,

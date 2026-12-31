@@ -26,6 +26,10 @@ const defaults = {
   serverNotifications: false,
   /** After saving a memory, what can be done with it is offered. */
   suggestions: false,
+  /** The chat with the assistant. */
+  agent: false,
+  /** Only to try it: writing as a customer of a company. */
+  companySimulator: false,
 }
 
 export type Flag = keyof typeof defaults
