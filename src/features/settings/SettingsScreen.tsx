@@ -14,7 +14,7 @@ import {
 } from '@/design-system'
 import { ApiError, explain } from '@/domain/errors'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices, useSessionState, useTexts } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useSessionState, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
 import { ReminderSettings } from '../reminders/ReminderSettings'
@@ -28,7 +28,8 @@ export function SettingsScreen() {
   const goBack = useGoBack()
   const state = useSessionState()
   const { preference, setPreference } = useThemePreference()
-  const { settings: t } = useTexts()
+  const { settings: t, spaces } = useTexts()
+  const households = useFlag('households')
   return (
     <AppScreen header={<AppHeader variant="back" title={t.title} onBack={goBack} />}>
       <View style={styles.email}>
@@ -37,6 +38,9 @@ export function SettingsScreen() {
         </Text>
         <Text variant="bodyStrong">{state.status === 'signedIn' ? state.user.email : ''}</Text>
       </View>
+      {households && (
+        <SettingRow icon="people" title={spaces.settings} helper={spaces.settingsHint} onPress={() => router.push('/households')} />
+      )}
       <Text variant="section" heading={2} style={styles.section}>
         {t.appearance}
       </Text>

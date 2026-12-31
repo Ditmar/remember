@@ -10,18 +10,20 @@ import { useServices, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
 import { possibleSuggestion, SuggestionScreen } from '../suggestions/SuggestionScreen'
+import { useDestination } from '../spaces/queries'
 import { FormTitle, MemoryForm } from './MemoryForm'
 import { useDraft } from './useDraft'
 
-/** `add`: what it starts with, when it is opened from its button. */
-export function NewMemoryScreen({ add }: { add?: 'photo' | 'date' | undefined }) {
+/** `add`: what it starts with, when it is opened from its button. `item`: the thing that it is about. */
+export function NewMemoryScreen({ add, item }: { add?: 'photo' | 'date' | undefined; item?: string | undefined }) {
   const router = useRouter()
   const goBack = useGoBack()
   const { contacts } = useServices()
   const { show } = useSnackbar()
   const { form: t } = useTexts()
   const [copy, setCopy] = useState(0)
-  const form = useDraft('new', () => emptyDraft(Crypto.randomUUID()))
+  const space = useDestination()
+  const form = useDraft('new', () => emptyDraft(Crypto.randomUUID(), { space, ...(item && { item }) }))
   /** Something to offer once it is saved. It is never kept on the device. */
   const [offer, setOffer] = useState<{ memory: Memory; suggestion: Suggestion } | null>(null)
   const finish = () => router.dismissTo('/')

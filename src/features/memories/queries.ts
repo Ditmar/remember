@@ -9,23 +9,26 @@ import type { MemoryFilter, Page, SearchResults } from '@/api/memories'
 import type { Memory } from '@/domain/memory'
 import { MAX_ALERTS } from '@/reminders/alerts'
 import { useServices } from '@/ui/ServicesProvider'
+import { refreshHouse, useCurrentSpace } from '../spaces/queries'
 
 const keys = {
   lists: ['memories'] as const,
-  list: (filter: MemoryFilter) => ['memories', filter] as const,
+  list: (filter: MemoryFilter, space: string | null) => ['memories', filter, space] as const,
   one: (id: string) => ['memory', id] as const,
   dated: ['dated'] as const,
   searches: ['search'] as const,
   days: ['days'] as const,
-  day: (from: Date, to: Date) => ['days', from.toISOString(), to.toISOString()] as const,
-  search: (question: string) => ['search', question] as const,
+  day: (from: Date, to: Date, space: string | null) => ['days', from.toISOString(), to.toISOString(), space] as const,
+  search: (question: string, space: string | null) => ['search', question, space] as const,
 }
 
+/** Of the space where the person is, as the rest. */
 export function useMemoryList(filter: MemoryFilter) {
   const { memories } = useServices()
+  const { id: space } = useCurrentSpace()
   const query = useInfiniteQuery({
-    queryKey: keys.list(filter),
-    queryFn: ({ pageParam, signal }) => memories.list(filter, pageParam, signal),
+    queryKey: keys.list(filter, space),
+    queryFn: ({ pageParam, signal }) => memories.list(filter, pageParam, signal, undefined, space),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next,
   })
@@ -45,7 +48,7 @@ export function useMemory(id: string, { latest = false } = {}) {
   })
 }
 
-/** What the reminders need: everything pending with a date. */
+/** What the reminders of the phone need: everything pending with a date in the personal space. The API warns of the rest. */
 export function useDatedMemories() {
   const { memories } = useServices()
   return useQuery({
@@ -59,17 +62,19 @@ export function useDatedMemories() {
 /** What there is on some days: to-dos, done or not, and memories that mention them. */
 export function useDays({ from, to }: { from: Date; to: Date }) {
   const { memories } = useServices()
+  const { id: space } = useCurrentSpace()
   return useQuery({
-    queryKey: keys.day(from, to),
-    queryFn: ({ signal }) => memories.onDays(from, to, signal),
+    queryKey: keys.day(from, to, space),
+    queryFn: ({ signal }) => memories.onDays(from, to, signal, space),
   })
 }
 
 export function useSearch(question: string) {
   const { memories } = useServices()
+  const { id: space } = useCurrentSpace()
   return useQuery({
-    queryKey: keys.search(question),
-    queryFn: ({ signal }) => memories.search(question, signal),
+    queryKey: keys.search(question, space),
+    queryFn: ({ signal }) => memories.search(question, signal, space),
     enabled: question !== '',
     // What people ask is not kept for longer than needed.
     gcTime: 0,
@@ -83,7 +88,7 @@ export async function rememberChange(client: QueryClient, memory: Memory): Promi
   client.setQueryData(keys.one(memory.id), memory)
   await changeDated(client, (memories) => {
     const others = memories.filter(({ id }) => id !== memory.id)
-    return memory.task?.dueAt && !memory.task.completedAt ? [...others, memory] : others
+    return !memory.shared && memory.task?.dueAt && !memory.task.completedAt ? [...others, memory] : others
   })
   await refreshLists(client)
 }
@@ -111,6 +116,7 @@ async function refreshLists(client: QueryClient): Promise<void> {
     client.invalidateQueries({ queryKey: keys.lists }),
     client.invalidateQueries({ queryKey: keys.searches }),
     client.invalidateQueries({ queryKey: keys.days }),
+    refreshHouse(client),
   ])
 }
 

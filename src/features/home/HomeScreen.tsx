@@ -10,7 +10,10 @@ import { useNow } from '@/ui/useNow'
 import { useMemoryList } from '../memories/queries'
 import { SavedCard } from '../memories/SavedCard'
 import { TaskCard } from '../memories/TaskCard'
+import { InvitationNotice, SpaceBar } from '../spaces/SpaceBar'
+import { useCurrentSpace } from '../spaces/queries'
 import { AgendaCard } from './AgendaCard'
+import { HouseLinks } from './HouseLinks'
 import { WriteBox } from './WriteBox'
 
 /** How many of each are shown before sending people to the full list. */
@@ -21,6 +24,7 @@ export function HomeScreen() {
   const now = useNow()
   const { drafts } = useServices()
   const { home: t, errors } = useTexts()
+  const { space } = useCurrentSpace()
   const recent = useMemoryList('all')
   const pending = useMemoryList('pending')
   const write = (add?: 'photo' | 'date') =>
@@ -101,7 +105,10 @@ export function HomeScreen() {
 
   return (
     <AppScreen tab="home" header={<AppHeader variant="home" onOpenSettings={() => router.push('/settings')} />}>
+      <InvitationNotice />
+      <SpaceBar />
       {content}
+      <HouseLinks space={space} />
     </AppScreen>
   )
 }

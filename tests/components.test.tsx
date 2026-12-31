@@ -4,6 +4,7 @@ import { Dimensions, Text } from 'react-native'
 import {
   Button,
   Checkbox,
+  ChoiceChips,
   ChecklistItem,
   ChecklistItemField,
   CodeField,
@@ -471,5 +472,27 @@ describe('in the language of the app', () => {
     expect(screen.getByText('18:30')).toBeOnTheScreen()
     await user.press(screen.getByRole('button', { name: 'Usar esta hora' }))
     expect(onConfirm).toHaveBeenCalledWith(18, 30)
+  })
+})
+
+describe('choice chips', () => {
+  const options = [{ value: 'a', label: 'Everyone' }, { value: 'b', label: 'Only me' }]
+
+  it('choose one, and say which one it is', async () => {
+    const onChange = jest.fn()
+    await renderInApp(<ChoiceChips label="Who sees it" options={options} value="a" onChange={onChange} />)
+    expect(screen.getByLabelText('Who sees it')).toBeOnTheScreen()
+    expect(screen.getByRole('radio', { name: 'Everyone' })).toBeChecked()
+    await user.press(screen.getByRole('radio', { name: 'Only me' }))
+    expect(onChange).toHaveBeenCalledWith('b')
+  })
+
+  it('choose several, one by one', async () => {
+    const onToggle = jest.fn()
+    await renderInApp(<ChoiceChips label="People" options={options} values={['b']} onToggle={onToggle} />)
+    expect(screen.getByRole('checkbox', { name: 'Everyone' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Only me' })).toBeChecked()
+    await user.press(screen.getByRole('checkbox', { name: 'Everyone' }))
+    expect(onToggle).toHaveBeenCalledWith('a')
   })
 })

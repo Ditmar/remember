@@ -184,6 +184,7 @@ describe(`the days a question asks about, in ${zone}`, () => {
 describe('what is sent of it', () => {
   const saved: Memory = {
     id: 'one', text: 'mañana doctor', person: null, place: null, item: null, task: null, photos: [], checklist: [],
+    shared: null, documents: [], facts: [], warranty: null, conflicts: [],
     mentionedDate: null, createdAt: now.toISOString(), updatedAt: 'seen',
   }
   const content = { text: 'mañana doctor', person: null, place: null, item: null, task: null, checklist: [] }

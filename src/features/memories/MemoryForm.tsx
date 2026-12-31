@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Keyboard, Platform, type TextInputInstance, type ViewInstance } from 'react-native'
 import { AppHeader, Button, DatePicker, Notice, SettingRow, Text, TextArea } from '@/design-system'
-import { abilitiesOf, checkDraft, type Draft, type DraftErrors, draftOf, moveDue } from '@/domain/draft'
+import { abilitiesOf, ASK, checkDraft, type Draft, type DraftErrors, draftOf, isMoved, moveDue } from '@/domain/draft'
 import { ApiError, explain, hasCode } from '@/domain/errors'
 import { isToCome, MAX_PHOTOS, type Memory } from '@/domain/memory'
 import type { Texts } from '@/language/texts'
@@ -15,7 +15,10 @@ import { useVoice } from '../voice/useVoice'
 import { VoiceButton } from '../voice/VoiceButton'
 import { VoiceMessage } from '../voice/VoiceMessage'
 import { ChecklistFields } from './ChecklistFields'
+import { refreshSpaces } from '../spaces/queries'
+import { WhereFields } from '../spaces/WhereFields'
 import { DetailFields } from './DetailFields'
+import { DocumentFields } from './DocumentFields'
 import { DateSuggestion } from './DateSuggestion'
 import { DueFields } from './DueFields'
 import { PhotoFields } from './PhotoFields'
@@ -53,6 +56,9 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
   const [choosingDay, setChoosingDay] = useState(add === 'date')
   const canAddPhoto = useFlag('photos') && !addingPhoto && draft.photos.length < MAX_PHOTOS
   const can = abilitiesOf(draft, useFlag('suggestions'))
+  // The things of the house are known by it.
+  const flags = { households: useFlag('households'), documents: useFlag('documents') }
+  const withItem = flags.households || flags.documents
   const onScreen = useOnScreen()
   const text = useRef<TextInputInstance>(null)
   const person = useRef<TextInputInstance>(null)
@@ -105,8 +111,16 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
     } catch (error) {
       // If the session ended, the draft waits until the person signs in again.
       if (!(error instanceof ApiError) || hasCode(error, 'unauthenticated')) return
-      if (hasCode(error, 'not_found')) return setProblem({ kind: 'deleted' })
-      const photoProblem = photoMessage(error, t.photos)
+      if (hasCode(error, 'not_found')) {
+        if (current.original && !isMoved(current)) return setProblem({ kind: 'deleted' })
+        // They took the person out of that household, or the memory is gone: asking for the memory tells which one.
+        const isThere = !current.original || (await memories.get(current.id).then(() => true, () => false))
+        if (!isThere) return setProblem({ kind: 'deleted' })
+        change({ space: ASK })
+        reject({ space: t.where.gone })
+        return void refreshSpaces(client)
+      }
+      const photoProblem = fileMessage(error, t)
       if (photoProblem) return setProblem({ kind: 'failed', message: photoProblem })
       const fields = errorsOf(error, errorWords.rejected)
       if (fields) reject(fields)
@@ -191,6 +205,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         action={voice.available && <VoiceButton voice={voice} label={t.speak} disabled={saving} />}
       />
       <VoiceMessage voice={voice} />
+      <WhereFields draft={draft} errors={errors} onChange={change} now={now} disabled={saving} />
       <DateSuggestion
         text={draft.text}
         dueAt={draft.dueAt}
@@ -208,7 +223,9 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
         onAdded={() => setAddingPhoto(false)}
         disabled={saving}
       />
+      <DocumentFields documents={draft.documents} onChange={(documents) => change({ documents })} disabled={saving} />
       <DetailFields
+        withItem={withItem}
         draft={draft}
         errors={errors}
         onChange={change}
@@ -241,6 +258,7 @@ export function MemoryForm({ title, saveLabel, form, children, autoFocus = false
           due={draft}
           onChange={change}
           dayOnly={can.dayOnly}
+          withReminder={draft.space === null}
           now={now}
           error={errors.dueAt}
           disabled={saving}
@@ -280,10 +298,13 @@ function errorsOf({ fields }: ApiError, say: (message: string) => string): Draft
 }
 
 /** The API explains these in English, and only the app knows what to do. */
-function photoMessage(error: ApiError, words: Texts['form']['photos']): string | null {
-  if (hasCode(error, 'too_many_photos')) return words.tooMany
-  if (hasCode(error, 'feature_off')) return words.off
-  if (hasCode(error, 'too_large', 'invalid_photo')) return words.failed.message
+function fileMessage(error: ApiError, { photos, documents }: Texts['form']): string | null {
+  const { message } = error
+  if (hasCode(error, 'too_many_photos')) return photos.tooMany
+  if (hasCode(error, 'too_many_documents')) return documents.tooMany
+  if (hasCode(error, 'feature_off')) return /document/i.test(message) ? documents.off : photos.off
+  if (hasCode(error, 'invalid_document')) return documents.failed.message
+  if (hasCode(error, 'too_large', 'invalid_photo')) return photos.failed.message
   return null
 }
 

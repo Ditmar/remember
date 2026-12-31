@@ -6,12 +6,15 @@ import { AppHeader, Button, ConfirmationDialog, DetailChip, makeStyles, Notice, 
 import { ApiError, explain, hasCode } from '@/domain/errors'
 import { alertTime, detailNames, type Memory, taskStatus } from '@/domain/memory'
 import { AppScreen } from '@/ui/AppScreen'
-import { useServices, useTexts } from '@/ui/ServicesProvider'
+import { useFlag, useServices, useTexts } from '@/ui/ServicesProvider'
 import { useSnackbar } from '@/ui/SnackbarProvider'
 import { useGoBack } from '@/ui/useGoBack'
 import { useInOrder } from '@/ui/useInOrder'
 import { useNow } from '@/ui/useNow'
 import { useRemindersStatus } from '../reminders/useRemindersStatus'
+import { DocumentList } from '../house/DocumentList'
+import { FactsCard } from '../house/FactsCard'
+import { SharedWith, useAbilities } from '../spaces/SharedWith'
 import { Checklist } from './Checklist'
 import { LoadedMemory } from './LoadedMemory'
 import { forgetMemory } from './queries'
@@ -34,29 +37,37 @@ function Details({ memory }: { memory: Memory }) {
   const { memory: t, dates } = useTexts()
   const { id, text, task, photos, checklist, createdAt } = memory
   const inOrder = useInOrder()
+  const can = useAbilities(memory)
+  const factReading = useFlag('factReading')
+  const documents = useFlag('documents')
+  // By hand, only where it says something: the things of the house.
+  const showsFacts = memory.facts.length > 0 || memory.warranty !== null || (can.edit && (documents || factReading) && memory.item !== null)
   const details = detailNames.filter((name) => memory[name])
   return (
     <AppScreen
       header={<AppHeader variant="back" title={t.title} onBack={goBack} />}
       footer={
         <>
-          {task && (
+          {task && can.edit && (
             <Button
               label={task.completedAt ? t.markPending : t.markDone}
               onPress={() => void inOrder(() => setCompleted(memory, !task.completedAt))}
               loading={id in changing}
             />
           )}
-          <Button
-            variant="secondary"
-            label={t.edit}
-            onPress={() => router.push({ pathname: '/memory/[id]/edit', params: { id } })}
-          />
-          <DeleteButton memory={memory} />
+          {can.edit && (
+            <Button
+              variant="secondary"
+              label={t.edit}
+              onPress={() => router.push({ pathname: '/memory/[id]/edit', params: { id } })}
+            />
+          )}
+          {can.delete && <DeleteButton memory={memory} />}
         </>
       }
     >
-      {task && <TaskNotice task={task} />}
+      {task && <TaskNotice task={task} isShared={memory.shared !== null} />}
+      <SharedWith memory={memory} />
       <View style={styles.card}>
         <Text variant="auxiliary" color="muted">
           {t.savedOn(dates.formatExact(new Date(createdAt)))}
@@ -74,6 +85,7 @@ function Details({ memory }: { memory: Memory }) {
           style={styles.photo}
         />
       ))}
+      <DocumentList memory={memory} canEdit={can.edit} />
       {details.length > 0 && (
         <View style={styles.details}>
           {details.map((name) => (
@@ -81,6 +93,7 @@ function Details({ memory }: { memory: Memory }) {
           ))}
         </View>
       )}
+      {showsFacts && <FactsCard memory={memory} canEdit={can.edit} />}
       <Text variant="small" color="muted">
         {t.exact}
       </Text>
@@ -88,7 +101,8 @@ function Details({ memory }: { memory: Memory }) {
   )
 }
 
-function TaskNotice({ task }: { task: NonNullable<Memory['task']> }) {
+/** Of what is shared, the phone doesn't warn: the API does. */
+function TaskNotice({ task, isShared }: { task: NonNullable<Memory['task']>; isShared: boolean }) {
   const now = useNow()
   const status = useRemindersStatus()
   const { memory: t, reminders, dates } = useTexts()
@@ -106,7 +120,7 @@ function TaskNotice({ task }: { task: NonNullable<Memory['task']> }) {
       return (
         <>
           <Notice tone="info" icon="clock" title={t.pending} message={due} />
-          {alert && status === 'on' && (
+          {alert && status === 'on' && !isShared && (
             <Text variant="auxiliary" color="muted">
               {(alert > now ? hints.on : hints.passed)(dates.formatTime(alert))}
             </Text>

@@ -32,6 +32,9 @@ export interface ErrorWords {
   timeout: string
   tooMany: string
   server: string
+  forbidden: string
+  off: string
+  notVerified: string
   /** What the API said about what was sent. It writes in English. */
   rejected: (message: string) => string
 }
@@ -43,5 +46,8 @@ export function explain(error: unknown, words: ErrorWords): string {
   if (error.code === 'timeout') return words.timeout
   if (error.code === 'too_many_requests') return words.tooMany
   if (error.code === 'unexpected' || error.status >= 500) return words.server
+  if (error.code === 'forbidden') return words.forbidden
+  if (error.code === 'feature_off') return words.off
+  if (error.code === 'email_not_verified') return words.notVerified
   return words.rejected(Object.values(error.fields)[0] ?? error.message)
 }
